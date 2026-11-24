@@ -270,7 +270,7 @@ then
  [ $canpost -eq 1 ] || ( cp -f /TopStor/smbuserfix.sh /etc/smbuserfix.sh
    docker ps | awk '{print $NF}' | grep CIFS | grep -v 'CIFS_' | while read y
    do
- 	docker exec $y  sh /hostetc/smbuserfix.sh x $username $pas
+ 	docker exec $y  sh /hostetc/smbuserfix.sh x $username "$userpass"   # the real password (the hash broke SMB logins, QX-016)
    done ) </dev/null >/dev/null 2>&1 &
 
 # echo $pullsync | grep sync 

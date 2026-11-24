@@ -43,13 +43,18 @@ then
 	notify /TopStor/logmsg.py Unlin1022 info $userreq $username
 	# the user's Samba entry in the share containers, as UnixAddUser did it (smbuserfix.sh with the usershash value), in the
 	# background, one container after the other; no output may reach the consumer's pipe
+	# QX-016 step 4: the containers share the Samba user database with intsmb, so the usershash VALUE (encrypted) written
+	# here, after intsmb had set the real password, broke every SMB login of a new user.  The real password is the
+	# decrypted usershash value.
 	pas=`eget $etcd usershash/$username`
-	if [ -n "$pas" ] && [ "$pas" != '_1' ]
+	plain=''
+	[ -n "$pas" ] && [ "$pas" != '_1' ] && plain=`/TopStor/decthis.sh $username $pas | awk -F'_result' '{print $2}'`
+	if [ -n "$plain" ]
 	then
 		( cp -f /TopStor/smbuserfix.sh /etc/smbuserfix.sh
 		  docker ps | awk '{print $NF}' | grep CIFS | grep -v 'CIFS_' | while read y
 		  do
-			docker exec $y  sh /hostetc/smbuserfix.sh x $username $pas
+			docker exec $y  sh /hostetc/smbuserfix.sh x $username "$plain"
 		  done ) </dev/null >/dev/null 2>&1 &
 	fi
 	if [ -n "$params" ]
