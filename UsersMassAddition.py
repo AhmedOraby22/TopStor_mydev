@@ -192,7 +192,19 @@ def excelParser(filePath):
 
 # Takes in leaderip, user and Excel file. Creates a list of goodusers and addes them using UnixAddUser script.
 def addUsers(*argv):
-    users, newGroups = excelParser(argv[3])
+    # QX-017 step 5: a file the parser cannot read (wrong columns, damaged) ended the job with a traceback: no message,
+    # and the upload stayed in /TopStordata.  Now Unlin1026 "Failed uploading file" and the file is removed.
+    try:
+        users, newGroups = excelParser(argv[3])
+    except Exception as e:
+        print('the upload is not a user template:', e)
+        initlog(argv[0], argv[2])
+        sendlog('Unlin1026', 'error', argv[1])
+        try:
+            os.remove(argv[3])
+        except OSError:
+            pass
+        return
     pools = poolsinfo()['results']
     groups = api_groups_userlist()['results']
     poolNames = [pool['text'].lower() for pool in pools]

@@ -788,13 +788,24 @@ def uploadUsers(data):
     global allgroups, leaderip, myhost
     if 'baduser' in data['response']:
       return {'response': 'baduser'}
-    uploaded_file = request.files['file']
-    if uploaded_file.filename != '':
+    uploaded_file = request.files.get('file')
+    if uploaded_file is not None and uploaded_file.filename != '':
+      # QX-017 step 5: only a real Excel template is taken.  A PNG renamed to .csv or an empty file answered "Adding
+      # users started" and then nothing (the parser raised, the file stayed in /TopStordata).  Now: refused at once with
+      # Unlin1026 and a message, nothing saved.  The file name is reduced to its base name (no path parts).
+      head = uploaded_file.stream.read(8)
+      uploaded_file.stream.seek(0)
+      isxlsx = head[:4] == bytes([0x50, 0x4b, 0x03, 0x04])                          # .xlsx (zip)
+      isxls = head[:8] == bytes([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])   # .xls (OLE2)
+      if not (isxlsx or isxls):
+        logmsg.sendlog('Unlin1026', 'error', data["user"])
+        why = 'the file is empty' if len(head) == 0 else 'the file is not an Excel user template (.xlsx/.xls)'
+        return jsonify({'response': 'error', 'error': 'badfile', 'message': 'Failed uploading file: '+why})
       dirPath = '/TopStordata'
       isExist = os.path.exists(dirPath)
       if not isExist:
         os.makedirs(dirPath)
-      filename =  uploaded_file.filename.replace(' ', '')
+      filename =  os.path.basename(uploaded_file.filename.replace(chr(92), '/')).replace(' ', '') or 'upload.xlsx'
       filePath = os.path.join(dirPath, filename)
       uploaded_file.save(filePath)
       cmdline = 'python /TopStor/UsersMassAddition.py '+ leaderip +' '+ data['user'] + ' ' + myhost + ' ' + filePath + ' '+ data['token']
