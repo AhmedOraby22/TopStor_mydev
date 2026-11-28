@@ -88,7 +88,10 @@ def config(leader, leaderip, myhost, *bargs):
 
 ############ changing user password ###############
  if 'password' in arglist:
-  if not may_change_pass(leaderip, arglist.get('user', ''), arglist.get('username', '')):
+  from uservalid import is_system_account
+  if str(arglist.get('username', '')) != 'admin' and is_system_account(arglist.get('username', '')):
+   logmsg.sendlog('Unlinfa12','error',arglist['user'],str(arglist.get('username', ''))[:32])   # root & co (QX-019)
+  elif not may_change_pass(leaderip, arglist.get('user', ''), arglist.get('username', '')):
    logmsg.sendlog('Priv1004','error','system',str(arglist.get('user', '')))   # another user's password without Box_Users
   elif check_password(arglist['password']):      # empty, shorter than 3, blanks, quotes ... (uservalid.py)
    logmsg.sendlog('Unlinfa12','error',arglist['user'],arglist['username'])

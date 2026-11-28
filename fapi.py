@@ -2556,6 +2556,13 @@ def changepass(data):
  data['user'] = data['response']
  # a user changes only his own password; another user's password needs the privilege Box_Users (admin/system always).
  # Without this gate any logged-in user rewrote usershash/<other user> (test 613 step 6), while UnixChangePass skipped the OS part.
+ # QX-019 step 5: the password of root or any other OS account (uid < 1000, reserved names) is never changed through
+ # the API; admin (the appliance's own account) stays changeable
+ from uservalid import is_system_account
+ if str(data.get('username', '')) != 'admin' and is_system_account(data.get('username', '')):
+  logmsg.sendlog('Unlinfa12','error',data['response'],str(data.get('username',''))[:32])
+  data['error'] = 'reservedname'
+  return data
  if str(data.get('username', '')) != str(data['response']) and not has_privilege('Box_Users', data['response']):
   logmsg.sendlog('Priv1004','error','system',data['response'])
   data['error'] = 'noprivilege'
@@ -2983,6 +2990,12 @@ def UnixAddGroup(data):
  global allusers, allgroups
  if 'baduser' in data['response']:
   return {'response': 'baduser'}
+ # QX-019 step 4: a group may not take the name of a system group (root, wheel, docker, ...): UnixAddGroup deletes the
+ # existing group of that name first
+ from uservalid import is_system_account
+ if is_system_account(data.get('name', ''), 'group'):
+  logmsg.sendlog('Unlin1027rs','error',data.get('user','system'),str(data.get('name',''))[:32])
+  return jsonify({'response': 'error', 'error': 'reservedname', 'message': 'the group name is reserved for the system'})
  if data.get('name') == EVERYONE:
   data['error'] = 'everyonefixed'
   return data

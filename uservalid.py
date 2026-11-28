@@ -16,7 +16,21 @@ RESERVED = {
  'root','admin','bin','daemon','adm','lp','sync','shutdown','halt','mail','operator','games','ftp','nobody',
  'dbus','polkitd','sshd','chrony','tss','rpc','rpcuser','nfsnobody','postfix','apache','nginx','named','tcpdump',
  'docker','etcd','grafana','prometheus','systemd','wheel','users','nogroup','guest','samba','smb',
+ 'system',     # QX-019 step 5b: has_privilege / privthis grant 'system' every privilege
 }
+
+def is_system_account(name, db='passwd'):
+    """True for a reserved name or an OS account / group below uid/gid 1000 (QX-019 steps 4-5)."""
+    import subprocess
+    name = '' if name is None else str(name)
+    if name.lower() in RESERVED or name.lower().startswith('systemd-'):
+        return True
+    try:
+        out = subprocess.run(['getent', db, name], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=5).stdout.decode()
+        f = out.split(':')
+        return len(f) > 2 and f[2].strip().isdigit() and int(f[2]) < 1000
+    except Exception:
+        return False
 
 # log message codes (msgsglobal.txt), so the rejection reaches the system log through logmsg
 CODE_NAME, CODE_RESERVED, CODE_PASSWORD, CODE_EXISTS = 'Unlin1027nm', 'Unlin1027rs', 'Unlin1027pw', 'Unlin1021uu'
