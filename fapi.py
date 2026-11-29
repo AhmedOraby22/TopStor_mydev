@@ -1235,6 +1235,9 @@ def dgsdelpool(data):
   for dsk, dinfo in allinfo.get('disks', {}).items():
    if dinfo.get('pool') == data['pool']:
     _poolnew_pending.pop(dsk, None)
+ for dsk, dinfo in allinfo.get('disks', {}).items():
+  if dinfo.get('pool') == data['pool']:
+   dels('manualdisks/'+dsk)
 # z= cmndstring.split(' ')
 # msg={'req': 'Pumpthis', 'reply':z}
 # sendhost(ownerip, str(msg),'recvreply',myhost)
@@ -1637,6 +1640,14 @@ def dgsnewpool(data):
     cmndstring = '/TopStor/DGsetPool '+leaderip+' '+datastr+' '+data['user']
     if postchange(cmndstring, data['owner']) == 'queued':
         _poolnew_queued(selecteddisks)
+        # QX-038 step 2: disks the admin chose (disks[]) are kept as chosen: the optimizer (pace/selectspare.py) moved one
+        # disk of a mirror made of two zfs2 disks to zfs1 within 15 s. manualdisks/<disk> tells it to leave the raid
+        # alone (the healing of a failed disk still runs); disks the product picked itself lose the mark.
+        for dsk in selecteddisks:
+            if data.get('disks'):
+                put(leaderip, 'manualdisks/'+dsk, data['user'])
+            else:
+                dels('manualdisks/'+dsk)
 
     return jsonify(data)
 
