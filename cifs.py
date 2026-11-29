@@ -150,8 +150,10 @@ def create(leader, leaderip, myhost, myhostip, etcdip, pool, name, ipaddr, ipsub
                     break
                 cmdline = 'docker exec '+resname+' /hostetc/smbuserfix.sh x '+username+' '+passwd
                 subprocess.run(cmdline.split(),stdout=subprocess.PIPE,stderr=subprocess.PIPE)
-                check = subprocess.run(['docker','exec',resname,'pdbedit','-L','-u',username],stdout=subprocess.PIPE,stderr=subprocess.PIPE)
-                if check.returncode == 0 and username.encode() in check.stdout:
+                # QSD5.403 (test 643 step 4): a disabled account ([D...], no password) is not done; the output stays here
+                check = subprocess.run(['docker','exec',resname,'pdbedit','-v','-u',username],stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+                flags = [l for l in check.stdout.decode('utf-8','replace').split('\n') if l.startswith('Account Flags')]
+                if check.returncode == 0 and flags and 'D' not in flags[0].split(':',1)[-1]:
                     break
                 sleep(2)
             
