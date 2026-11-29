@@ -1228,6 +1228,13 @@ def dgsdelpool(data):
  if postchange(cmndstring,data['owner']) == 'queued':
   with _pooldel_lock:
    _pooldel_pending[data['pool']] = timestamp()
+ # QX-037 step 3: the disks of a create stay in _poolnew_pending until an inventory read sees them in a pool (or 300 s);
+ # a pool made and deleted between two reads left its disks "busy", so the next newpool missed the offered size. The
+ # disks of a pool being deleted were clearly in a pool: forget their queued create.
+ with _pooldel_lock:
+  for dsk, dinfo in allinfo.get('disks', {}).items():
+   if dinfo.get('pool') == data['pool']:
+    _poolnew_pending.pop(dsk, None)
 # z= cmndstring.split(' ')
 # msg={'req': 'Pumpthis', 'reply':z}
 # sendhost(ownerip, str(msg),'recvreply',myhost)
@@ -1484,13 +1491,18 @@ def dgsnewpool(data):
             }), 400
 
         if data['useable'] not in dgsinfo['newraid'][data['redundancy']]:
+            # QX-037 step 3: a size that is not offered was replaced by another one without a word (42.80 GB asked,
+            # a 22.47 GB pool built). Only a rounding difference (within 1 %) is matched; anything else is refused.
             keys = list(dgsinfo['newraid'][data['redundancy']].keys())
-            keys.append(float(data['useable']))
-            keys.sort()
-            diskindx = keys.index(float(data['useable'])) + 1
-            if diskindx == len(keys):
-                diskindx = len(keys) - 2
-            data['useable'] = keys[diskindx]
+            want = float(data['useable'])
+            near = [k for k in keys if want > 0 and abs(float(k) - want) <= 0.01 * want]
+            if not near:
+                return jsonify({
+                    'response': 'error',
+                    'offered': sorted(float(k) for k in keys),
+                    'message': 'requested layout/size not available: '+str(data['redundancy'])+' '+str(data['useable'])+' GB (reload the Disk Groups page)'
+                }), 409
+            data['useable'] = min(near, key=lambda k: abs(float(k) - want))
 
         disks = dgsinfo['newraid'][data['redundancy']][data['useable']]
 
