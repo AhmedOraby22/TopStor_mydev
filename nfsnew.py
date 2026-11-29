@@ -5,10 +5,32 @@ from etcdgetpy import etcdget as get
 from sendhost import sendhost
 
 
+def _servable(vol):
+    """the dataset of an etcd volume row (volumes/NFS/<host>/<pool>/<vol>) is active in zfs and mounted"""
+    try:
+        parts = vol[0].split('/')
+        ds = parts[3]+'/'+parts[4]
+    except (IndexError, AttributeError, TypeError):
+        return False
+    out = subprocess.run(['/sbin/zfs','get','-H','-o','value','status:mount,mounted',ds],
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE).stdout.decode().split()
+    if len(out) < 2:
+        return False
+    if out[0] != 'active' or out[1] != 'yes':
+        print('not serving', ds, ': status:mount', out[0], 'mounted', out[1])
+        return False
+    return True
+
 def create(leader, leaderip, myhost, myhostip, etcdip, pool, name, ipaddr, ipsubnet, vtype,*args):
     volsip = get(etcdip,'volume','/'+ipaddr+'/')
     volsip = [ x for x in volsip if 'active' in str(x) ]
-    nodesip = get(etcdip, 'Active','/'+ipaddr+'/') 
+    # QSD5.404 (test 644 QX-045 step 6): the etcd copy read here can still say active right after volumes/volumeactive
+    # disabled the volume (Volumeactive.py writes etcd after Volumeactivesh.sh; the local copy of a follower lags), so
+    # VolumeCheck re-created the container 16 s after the disable and exported the EMPTY mountpoint of the unmounted dataset
+    # (clients wrote files into the pool root under it). The dataset itself decides: only a volume whose zfs status:mount
+    # is active and that is mounted is served.
+    volsip = [ x for x in volsip if _servable(x) ]
+    nodesip = get(etcdip, 'Active','/'+ipaddr+'/')
     notsametype = [ x for x in volsip if vtype not in str(x) ]
     if (len(nodesip) > 0 and 'Active' in str(nodesip))or len(notsametype) > 0:
         print('ipaddr',ipaddr)
