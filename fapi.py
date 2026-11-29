@@ -3455,8 +3455,8 @@ def offlineOrOnlineDisk(data):
     pool = data['pool']
     disk = data['actualdisk'] # "scsi-*" format. 
     #disk = data['actualdisk'] # "sd*" format.
-    # QX-035 step 4: replace takes an optional free disk (newdisk=<scsi id> on the pool's owner); without it the replace
-    # is in place (zpool replace <pool> <disk>)
+    # QX-035 step 4: replace takes an optional free disk (newdisk=<scsi id> on the same node as the disk it replaces, so a
+    # mirror across the nodes stays balanced); without it the replace is in place (zpool replace <pool> <disk>)
     if action not in ('online', 'offline', 'replace'):
         return jsonify({'response': 'error', 'message': 'unknown action: '+str(action)}), 400
     if pool not in allinfo['pools']:
@@ -3467,8 +3467,9 @@ def offlineOrOnlineDisk(data):
         if action != 'replace':
             return jsonify({'response': 'error', 'message': 'newdisk is only for action=replace'}), 400
         freedisks = allinfo['raids'].get('free', {}).get('disks', [])
-        if newdisk not in freedisks or allinfo['disks'].get(newdisk, {}).get('host') != data['owner']:
-            return jsonify({'response': 'error', 'message': 'newdisk must be a free disk of '+data['owner']}), 400
+        oldhost = allinfo['disks'].get(disk, {}).get('host', '')
+        if newdisk not in freedisks or not oldhost or allinfo['disks'].get(newdisk, {}).get('host') != oldhost:
+            return jsonify({'response': 'error', 'message': 'newdisk must be a free disk of '+(oldhost or 'the node of '+disk)}), 400
     ownerip = allinfo['hosts'][data['owner']]['ipaddress']
     datastr = myhost + ' ' + data['user'] + ' ' + leaderip + ' ' + action + ' ' + pool + ' ' + disk + ' ' + (newdisk or '_')
     cmndstring = 'python /TopStor/actionOnDisk.py ' + datastr
