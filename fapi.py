@@ -3349,6 +3349,19 @@ def api_users_userslist(data):
  usersnohome = []
  nohomeid = 0
  uid = 0
+ # QX-020 step 3/4: the list carried no home address, so the Users page showed "not set" and could not search or sort by
+ # it.  The address of each user's home volume (HOME/HOMEE, named <user>_<id>) from the cluster info.
+ homeaddr = {}
+ try:
+  getalltime()
+  for vname, vol in (allinfo.get('volumes', {}) if isinstance(allinfo, dict) else {}).items():
+   if isinstance(vol, dict) and str(vol.get('prot', '')).upper().startswith('HOME'):
+    owner = str(vname).split('_')[0]
+    ip = str(vol.get('ipaddress') or '')
+    if ip and ip not in ('_1', 'None', 'NoAddress'):
+     homeaddr[owner] = (ip, str(vol.get('Subnet') or vol.get('subnet') or ''))
+ except Exception as e:
+  print('userlist: no home addresses', e)
  for user in userlst:
   username = user['name'].replace('usersinfo/','')
   if not usersinfo_ok(user.get('prop')):
@@ -3361,7 +3374,10 @@ def api_users_userslist(data):
    groups = ['NoGroup']
   else:
    groups = userdict[username]
-  users.append({"name":username, 'id':uid, "pool":userpool, "size":usersize, "groups":groups, 'priv':priv})
+  row = {"name":username, 'id':uid, "pool":userpool, "size":usersize, "groups":groups, 'priv':priv}
+  if 'NoHome' not in userpool and username in homeaddr:
+   row['HomeAddress'], row['HomeSubnet'] = homeaddr[username]
+  users.append(row)
   uid += 1
   if 'NoHome' in userpool:
    usersnohome.append({ 'id':nohomeid, 'text': username })
