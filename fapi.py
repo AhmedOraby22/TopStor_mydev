@@ -1464,6 +1464,34 @@ def dgsnewpool(data):
 
     getalltime('yes')
 
+    # QX-038 step 1: validate before anything is queued. A disk named twice reached DGsetPool, which ran zpool create -f
+    # seven times (rewriting the disk's label) before failing; unknown disks, a bad layout or useable ended in HTTP 500.
+    def _refuse(msg, code=400):
+        return jsonify({'response': 'error', 'message': msg}), code
+    redundancy = str(data.get('redundancy', '') or '')
+    if redundancy not in ('mirror', 'raid10', 'raid5', 'raid50', 'raid6', 'raid60', 'raid6plus', 'single', 'volset'):
+        return _refuse('unknown redundancy: '+redundancy)
+    reqdisks = data.get('disks')
+    if reqdisks and not isinstance(reqdisks, list):
+        reqdisks = [reqdisks]
+    if reqdisks:
+        if len(set(reqdisks)) != len(reqdisks):
+            return _refuse('a disk is listed twice in disks')
+        for dsk in reqdisks:
+            dinfo = allinfo['disks'].get(dsk)
+            if dinfo is None:
+                return _refuse('no such disk: '+str(dsk))
+            if 'free' not in str(dinfo.get('raid', '')) and 'free' not in str(dinfo.get('status', '')):
+                return _refuse('disk is not free: '+str(dsk)+' (pool '+str(dinfo.get('pool', ''))+')', 409)
+        data['disks'] = reqdisks
+    else:
+        if str(data.get('useable', '') or '').strip() == '':
+            return _refuse('missing parameter: useable')
+        try:
+            float(data['useable'])
+        except (TypeError, ValueError):
+            return _refuse('parameter must be a number: useable')
+
     manual_cache = data.get('cache')
     if not isinstance(manual_cache, list):
         manual_cache = []
