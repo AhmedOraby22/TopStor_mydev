@@ -494,6 +494,10 @@ PARAM_REQUIRED = {
 PARAM_MAXLEN = 255
 PARAM_LENKEYS = ('name', 'pool', 'alias', 'nodeName', 'version', 'action', 'volume', 'owner')
 PARAM_NAMECHARS = {'groups/UnixAddgroup': ('name',)}
+# QX-030 (test 629): a member list (ids joined by ',') may be long, but not past 20000 characters; a new group name is at
+# most 32 characters (groupadd's own limit: a longer one was accepted here and failed later in UnixAddGroup, Unlin1120)
+PARAM_LONGKEYS = {'users': 20000}
+PARAM_NAMEMAX = {'groups/UnixAddgroup': ('name', 32)}
 PARAM_NUMBERS = {'partners/AddPartner': ('port',)}
 MAX_BODY = 2*1024*1024
 
@@ -527,8 +531,16 @@ def param_guard(data):
  for key in PARAM_LENKEYS:
   if len(str(raw.get(key, ''))) > PARAM_MAXLEN:
    return 'parameter too long: '+key
+ for key, most in PARAM_LONGKEYS.items():
+  if len(str(raw.get(key, ''))) > most:
+   return 'parameter too long: '+key
+ nm = PARAM_NAMEMAX.get(route)
+ if nm and len(str(raw.get(nm[0], ''))) > nm[1]:
+  return 'parameter too long: '+nm[0]
  for key in PARAM_NAMECHARS.get(route, ()):
-  if key in raw and not re.match(r'^[A-Za-z0-9._-]+$', str(raw[key])):
+  # QX-030 step 3: a name may not start with '-' (read as an option by groupadd) or '.', nor hold '..'; '-q030' was
+  # accepted and failed in the script, 'q030..x' was made on the leader only
+  if key in raw and (not re.match(r'^[A-Za-z0-9_][A-Za-z0-9._-]*$', str(raw[key])) or '..' in str(raw[key])):
    return 'invalid character in parameter: '+key
  for key in PARAM_NUMBERS.get(route, ()):
   if key in raw and not re.match(r'^[0-9]{1,9}$', str(raw[key])):
