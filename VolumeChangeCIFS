@@ -55,7 +55,18 @@ then
  oldipaddr=`zfs get -H ip:addr $DG/$name | awk '{print $3}'`
  oldipsubnet=`zfs get -H ip:subnet $DG/$name | awk '{print $3}'`
  halfdocname=`zfs get -H prot:kind $DG/$name | awk '{print $3}'`
- /TopStor/VolumeDockerChange.py $oldipaddr $oldipsubnet $halfdocname 
+ # QSD5.403 (test 643 QX-044 step 4): a workgroup share moved to another address leaves its old address in place: the old
+ # address container was removed whole (VolumeDockerChange.py) though other shares used it, and VolumeCheck rebuilt it from a
+ # stale list with the moved share still in it (served on both addresses). Now /<pool>/smb.<vol> goes first (VolumeCheck's
+ # list) and only this share's block leaves the old address (cifsdropshare.sh: in-place reload, the other shares stay up;
+ # the last share takes the container and the address). Same address, or a domain share: as before.
+ if [ "$halfdocname" = "CIFS" ] && [ -n "$oldipaddr" ] && [ "$oldipaddr" != "-" ] && [ "$oldipaddr" != "$ipaddr" ] && ! echo s$writev | grep -q DOMAIN
+ then
+  rm -rf /$DG/smb.$name
+  /TopStor/cifsdropshare.sh $DG $name $oldipaddr
+ else
+  /TopStor/VolumeDockerChange.py $oldipaddr $oldipsubnet $halfdocname
+ fi
  props=`/TopStor/etcdget.py $leaderip volumes/$halfdocname/$myhost/$DG/$name`
  ETCDCTL_API=3 /pace/etcddel.py $leaderip volumes $name
  ETCDCTL_API=3 /pace/etcddel.py $leaderip sync $name
