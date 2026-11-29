@@ -3455,9 +3455,22 @@ def offlineOrOnlineDisk(data):
     pool = data['pool']
     disk = data['actualdisk'] # "scsi-*" format. 
     #disk = data['actualdisk'] # "sd*" format.
+    # QX-035 step 4: replace takes an optional free disk (newdisk=<scsi id> on the pool's owner); without it the replace
+    # is in place (zpool replace <pool> <disk>)
+    if action not in ('online', 'offline', 'replace'):
+        return jsonify({'response': 'error', 'message': 'unknown action: '+str(action)}), 400
+    if pool not in allinfo['pools']:
+        return jsonify({'response': 'error', 'message': 'Pool not found'}), 400
     data['owner'] = allinfo['pools'][pool]['host']
+    newdisk = str(data.get('newdisk', '') or '')
+    if newdisk:
+        if action != 'replace':
+            return jsonify({'response': 'error', 'message': 'newdisk is only for action=replace'}), 400
+        freedisks = allinfo['raids'].get('free', {}).get('disks', [])
+        if newdisk not in freedisks or allinfo['disks'].get(newdisk, {}).get('host') != data['owner']:
+            return jsonify({'response': 'error', 'message': 'newdisk must be a free disk of '+data['owner']}), 400
     ownerip = allinfo['hosts'][data['owner']]['ipaddress']
-    datastr = myhost + ' ' + data['user'] + ' ' + leaderip + ' ' + action + ' ' + pool + ' ' + disk
+    datastr = myhost + ' ' + data['user'] + ' ' + leaderip + ' ' + action + ' ' + pool + ' ' + disk + ' ' + (newdisk or '_')
     cmndstring = 'python /TopStor/actionOnDisk.py ' + datastr
     postchange(cmndstring,data['owner'])
 #    z = cmdline.split(' ')

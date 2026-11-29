@@ -28,6 +28,9 @@ Dist8:0: : from :: Start offlining disk : Please add a spare disk urgently.
 Dist9:0: : from :: Offlining disk : failed
 Dist10:0: : from :: Start onlining disk :.
 Dist11:0: : from :: Onlining disk : failed. 
+Dist12:0: : from :: Not done, pool : already has a disk offline (online it first); disk : stays online.
+Dist13:0: : from :: Start replacing disk : by disk : (resilvering).
+Dist14:0: : from :: Replacing disk : by disk : failed.
 FWst01:0: : from :: Start changing to software version : in this system. 
 FWsu01:0: : from :: finish changing to software version : in this system. 
 Sys01:0: : from :: the host : is registered in the system.
