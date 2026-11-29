@@ -1626,8 +1626,18 @@ def dgsupdatecache(data):
     new_cache = data.get('cache')
     if not isinstance(new_cache, list):
         new_cache = [new_cache] if new_cache else []
+    # QX-032 step 6: no route removed a read cache. Now a call without `cache` (or cache=none) removes the pool's cache;
+    # cache=auto keeps the old auto-selection of the smallest free disk on the owner
+    autopick = new_cache in (['auto'],)
+    removeonly = (not new_cache or new_cache in (['none'],)) and len(old_cache_disks) > 0
+    if new_cache in (['none'],) and not old_cache_disks:
+        return jsonify({'response': 'error', 'message': 'Pool '+pool+' has no read cache to remove'}), 400
+    if autopick or new_cache in (['none'],):
+        new_cache = []
 
-    if not new_cache:
+    if removeonly:
+        pass
+    elif not new_cache:
         # Smart auto-selection: rather than a fixed size cutoff, look at
         # every free disk on this pool's owner node and treat whichever
         # ones sit at the smallest size tier - strictly smaller than the
@@ -1656,14 +1666,14 @@ def dgsupdatecache(data):
                 candidates = [d for d, s in local_sizes.items() if s == smallest]
                 new_cache = [min(candidates, key=lambda d: local_sizes[d])]
 
-    if not new_cache:
+    if not new_cache and not removeonly:
         return jsonify({
             'response': 'error',
             'message': f'No disk on {data["owner"]} is smaller than the rest to use as cache'
         }), 400
 
     new_cache = [d for d in new_cache if d not in old_cache_disks]
-    if not new_cache:
+    if not new_cache and not removeonly:
         return jsonify({
             'response': 'error',
             'message': 'Selected disk is already this pool\'s cache'

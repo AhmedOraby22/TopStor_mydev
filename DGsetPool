@@ -1061,7 +1061,7 @@ else
    fi
    i=$((i+1));
   done
-  docker exec etcdclient /TopStor/logmsg.py DGst25 info $userreq ${pool} .
+  docker exec etcdclient /TopStor/logmsg.py DGst27 info $userreq ${pool} .
   /pace/diskchange.sh dgsetpool dgsetpool dgsetpool
   ok=1
   for od in "${old_disks[@]}"; do
@@ -1073,10 +1073,10 @@ else
    if [ $? -ne 0 ]; then ok=0; fi
   done
   if [ $ok -eq 1 ]; then
-     docker exec etcdclient /TopStor/logmsg.py DGsu25 info $userreq ${pool} .
+     docker exec etcdclient /TopStor/logmsg.py DGsu27 info $userreq ${pool} .
   else
      cat /root/dgcreateerror
-     docker exec etcdclient /TopStor/logmsg.py DGfa25 error $userreq ${pool} .
+     docker exec etcdclient /TopStor/logmsg.py DGfa27 error $userreq ${pool} .
   fi
  fi
 fi
