@@ -64,6 +64,7 @@ then
  then
   rm -rf /$DG/smb.$name
   /TopStor/cifsdropshare.sh $DG $name $oldipaddr
+  moved=1
  else
   /TopStor/VolumeDockerChange.py $oldipaddr $oldipsubnet $halfdocname
  fi
@@ -186,7 +187,13 @@ then
  #else 
  #  /TopStor/cifs.py $leader $leaderip $myhost $myhostip $etcd $DG $name $ipaddr $ipsubnet CIFS
  #fi
- /pace/putzpool.py $leaderip 
+ # QSD5.403 (test 643 step 4): a share moved onto an address whose container already runs was never added to it (smb.<new ip>
+ # unchanged, VolumeCheck saw the old bind mount and did nothing): build the new address now, as VolumeCreateCIFS does
+ if [ "$moved" = "1" ];
+ then
+  /TopStor/cifs.py $leader $leaderip $myhost $myhostip $etcd $DG $name $ipaddr $ipsubnet CIFS
+ fi
+ /pace/putzpool.py $leaderip
  docker exec etcdclient /TopStor/logmsg.py VolCsu01 info $userreq $name
  echo ready ;
  #/pace/VolumeCheck.py $leaderip $myhost 
