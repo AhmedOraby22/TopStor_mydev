@@ -94,9 +94,25 @@ echo /pace/etcdput.py $leaderip volumes/HOMEE/$myhost/$DG/$name $DG/$name/no/yes
  # the leader address ($1 became "vol=...") and looks under volumes/HOME (homes are volumes/HOMEE), so it found nothing
  # ("No Volumes"); the container of the old address was gone and none came up at the new one. The share is started as
  # VolumeCreateHOME does (cifs.py, HOMEE). The success message went through logmsg.py outside etcdclient and was lost.
+ # QSD5.414 (test 655 step 4): VolumefixChangeCIFS -> cifsremove.sh above deletes /<pool>/smb.<vol>, the home's own share
+ # config, so cifs.py found nothing to serve. It is written again here the way VolumeCreateHOME writes it (new address).
+ shortname=`echo ${name} | rev | cut -d_ -f2- | rev`
+ yes | cp sharecifs.txt /TopStordata/smb.${name}
+ sed -i -e "s/Vtype/HOMEE/g" -e "s/Rpool/$DG/g" -e "s/Rname/$name/g" -e "s/Rreadv/no/g" -e "s/Rbrows/yes/g" \
+  -e "s/Rwritev/$writev/g" -e "s/Radmin/administrator/g" -e "s/Rwritea/yes/g" -e "s/Ripadd/$ipaddr/g" \
+  -e "s/Ripsub/$ipsubnet/g" -e "s/SHORTNAME/$shortname/g" -e "s/NAMECIFS/$name/g" -e "s/POOL/$DG/g" -e "s/Yes/yes/g" \
+  -e "s/\@everyone/$writev/g" -e "s/IPADDRESS/$ipaddr/g" -e "s/IPSUBNET/$ipsubnet/g" -e "s/ACTIVE/$active/g" /TopStordata/smb.${name}
+ yes | cp /TopStordata/smb.$name /$DG/
  /TopStor/cifs.py $leader $leaderip $myhost $myhostip $etcd $DG $name $ipaddr $ipsubnet HOMEE
+ cifsrc=$?
  /pace/putzpool.py
- docker exec etcdclient /TopStor/logmsg.py VolCsu01 info $userreq $name
+ # VolCsu01 only when the share was started (it was logged although nothing served the home)
+ if [ $cifsrc -eq 0 ] && docker ps --format '{{.Names}}' | grep -qx "HOMEE-$ipaddr";
+ then
+  docker exec etcdclient /TopStor/logmsg.py VolCsu01 info $userreq $name
+ else
+  echo "the home $name is not served at $ipaddr (cifs.py rc $cifsrc)"
+ fi
  echo ready ;
  docker exec etcdclient /TopStor/logqueue.py `basename "$0"` finish $userreq
 fi
