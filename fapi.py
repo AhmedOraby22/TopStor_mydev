@@ -10,7 +10,7 @@ from getversions import getversions
 from functools import wraps
 from copy import deepcopy
 from flask import request, jsonify, render_template, redirect, url_for, g, send_file
-import re, ipaddress, traceback
+import re, ipaddress, traceback, inspect
 import Hostsconfig
 from Hostconfig import config
 from allphysicalinfo import getall, initallphy
@@ -285,7 +285,7 @@ APIKEY_NEVER = ('/api/v1/users/uploadUsers', '/api/v1/groups/groupchange', '/api
                 '/api/v1/groups/groupdel', '/api/v1/groups/UnixAddgroup', '/api/v1/users/UnixAddUser', '/api/v1/users/usersauth',
                 '/api/v1/user/changepass', '/api/v1/tenant/adduser', '/api/v1/hosts/joincluster', '/api/v1/software/update',
                 '/api/v1/software/localFileUpdate', '/api/v1/software/setversion', '/api/v1/software/apply',
-                '/api/v1/login/renewtoken', '/api/v1/logout', '/api/v1/replication/addpartner')
+                '/api/v1/login/renewtoken', '/api/v1/logout', '/api/v1/replication/addpartner', '/api/v1/users/userhomechange')
 # calls that change nothing: a 'read' key may call only these (every other call is a change call)
 APIKEY_READ = ('/api/v1/volumes/connections', '/api/v1/software/versions', '/api/v1/hosts/allinfo', '/api/v1/pools/dgsinfo',
                '/api/v1/volumes/stats', '/api/v1/volumes/volumelist', '/api/v1/tenants/tenantinfo', '/api/v1/volumes/poolsinfo',
@@ -2537,6 +2537,62 @@ def _quotaarg(value):
  if float(m.group(1)) == 0:
   return 'none'
  return m.group(1)+(m.group(2) or 'G').upper()
+
+@app.route('/api/v1/users/userhomechange', methods=['GET','POST'])
+@login_required
+@audit_command
+def userhomechange(data):
+ # QSD5.411 (test 655 QX-056 step 4b): the Users page sends a home's quota and address here (topstorweb api/users.js
+ # changeUserHome: name, tenant, Volsize?, HomeAddress?, HomeSubnet?) but the route did not exist (404, nothing changed).
+ # It finds the user's home volume (HOME*/<user>_<id>) and applies the change through volumes/config (VolumeChangeHOME:
+ # zfs quota, address); the size kept in usersinfo/<user> follows the new quota.
+ global allinfo, leader, leaderip
+ if 'baduser' in data['response']:
+  return {'response': 'baduser'}
+ name = str(data.get('name', ''))
+ if not name:
+  return jsonify({'response': 'error', 'message': 'missing parameter: name'}), 400
+ if not has_privilege('Box_Users', data['response']):
+  logmsg.sendlog('Priv1004','error','system',data['response'])
+  return jsonify({'response': 'error', 'error': 'noprivilege', 'message': 'no privilege for this action'}), 403
+ getalltime()
+ homes = [ (vname, vol) for vname, vol in allinfo.get('volumes', {}).items()
+           if isinstance(vol, dict) and str(vol.get('prot', '')).upper().startswith('HOME') and str(vname).rsplit('_', 1)[0] == name ]
+ if not homes:
+  return jsonify({'response': 'error', 'error': 'nohome', 'message': 'user '+name+' has no home folder'}), 400
+ vname, vol = homes[0]
+ cfg = {k: v for k, v in data.items() if k in ('token', 'user', 'response')}
+ cfg['volume'] = vname
+ cfg['type'] = 'HOME'     # HOME and HOMEE homes are both changed by VolumeChangeHOME
+ size = str(data.get('Volsize', '') or '').strip()
+ if size:
+  if not re.match(r'^[0-9]+(\.[0-9]+)?$', size) or float(size) <= 0:
+   return jsonify({'response': 'error', 'error': 'badquota', 'message': 'invalid size '+size+': a number of GB'}), 400
+  cfg['quota'] = size+'G'
+ if str(data.get('HomeAddress', '') or '').strip():
+  cfg['ipaddress'] = str(data['HomeAddress']).strip()
+  cfg['Subnet'] = str(data.get('HomeSubnet', '') or vol.get('Subnet') or '24').strip()
+ if 'quota' not in cfg and 'ipaddress' not in cfg:
+  return jsonify({'response': 'error', 'message': 'nothing to change: send Volsize and/or HomeAddress'}), 400
+ answer = inspect.unwrap(volumeconfig)(cfg)
+ body = answer[0] if isinstance(answer, tuple) else answer
+ code = answer[1] if isinstance(answer, tuple) and len(answer) > 1 else 200
+ if code != 200:
+  return answer
+ if size:
+  try:
+   prop = str(get('usersinfo/'+name)[0])
+   parts = prop.split('/')
+   if len(parts) > 3 and prop not in ('_1', '-1', 'None'):
+    parts[3] = size+'G'
+    put(leaderip, 'usersinfo/'+name, '/'.join(parts))
+    stampv = str(int(timestamp()))
+    put(leaderip, 'sync/priv/'+name+'/request', 'priv_'+name+'_'+stampv)
+    put(leaderip, 'sync/priv/'+name+'/request/'+leader, 'priv_'+name+'_'+stampv)
+  except Exception as e:
+   print('userhomechange: usersinfo size not updated', e)
+ return jsonify({'response': 'ok', 'name': name, 'volume': vname, 'quota': cfg.get('quota', ''),
+                 'ipaddress': cfg.get('ipaddress', '')})
 
 @app.route('/api/v1/volumes/config', methods=['GET','POST'])
 @login_required
