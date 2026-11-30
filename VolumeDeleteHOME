@@ -48,6 +48,19 @@ then
  fi
  rm -rf $pDG/$volname
  echo rm -rf $pDG/$volname
+ # QSD5.415 (test 655 QX-056 step 5): the user stays, without a home: usersinfo/<user> kept naming this pool and its size,
+ # so the Users page showed a home that does not exist (editable quota) and the Home Folders form did not offer the user
+ # a new home. The pool part goes back to NoHome (as VolumeCreateHOME's nohome() does) and the user record is synced.
+ # A user being deleted (UnixDelUser) has no usersinfo any more: nothing to do then.
+ homeuser=`echo $volname | rev | cut -d_ -f2- | rev`
+ uinfo=`/pace/etcdget.py $leaderip usersinfo/$homeuser`
+ if echo "$uinfo" | grep -q ":/$pDG/$homeuser/"
+ then
+  /pace/etcdput.py $leaderip usersinfo/$homeuser "`echo "$uinfo" | sed "s|:/$pDG/|:/NoHome/|"`"
+  ustamp=`date +%s`
+  /pace/etcdput.py $leaderip sync/priv/$homeuser/request priv_${homeuser}_$ustamp
+  /pace/etcdput.py $leaderip sync/priv/$homeuser/request/$leader priv_${homeuser}_$ustamp
+ fi
  docker exec etcdclient /TopStor/logmsg.py NFS1002 info $userreq $pDG/$volname
  docker exec etcdclient /TopStor/logqueue.py `basename "$0"` stop $userreq
 fi
