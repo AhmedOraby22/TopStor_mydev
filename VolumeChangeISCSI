@@ -151,6 +151,13 @@ done
 #    same address is recorded with that port
 want=$ipaddr:$portalport
 echo "$tree" | awk -v p="$want" '$1=="P" && $2==p' | grep -q . || targetcli /iscsi/$T/tpg1/portals create $ipaddr $portalport
+# QSD5.409 (test 650 QX-051 step 6): the new portal port is opened in firewalld (only 3260/3266 were), else remote
+# initiators got "No route to host" on it (addzfsvolumeastarget.sh does the same for a new or moved LUN)
+if [ -n "$portalport" ] && command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1
+then
+ firewall-cmd --query-port=${portalport}/tcp >/dev/null 2>&1 || firewall-cmd --add-port=${portalport}/tcp >/dev/null 2>&1
+ firewall-cmd --permanent --query-port=${portalport}/tcp >/dev/null 2>&1 || firewall-cmd --permanent --add-port=${portalport}/tcp >/dev/null 2>&1
+fi
 keep=`/pace/etcdget.py $leaderip volumes/ISCSI "/$ipaddr/" 2>/dev/null | grep "^('volumes/ISCSI/" | awk -F"'" '{print $4}' | awk -F'/' -v n="$name" '$2!=n {print $3":"$5}'`
 for p in `echo "$tree" | awk '$1=="P" {print $2}'`
 do
