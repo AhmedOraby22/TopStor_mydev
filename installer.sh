@@ -272,6 +272,12 @@ host_services() {
   # §21.11: iscsid and target must stay OFF on the host (zfs1 runs its own iscsid in the host netns)
   /usr/bin/systemctl disable --now iscsid.service iscsid.socket target.service 2>/dev/null || true
   /usr/bin/systemctl enable rc-local.service 2>/dev/null || true
+  # QSD5.407: the pools are exported at shutdown before the network and iSCSI go (a graceful stop hung without limit)
+  if [ -f /TopStor/topstor-poolexport.service ]; then
+    cp -f /TopStor/topstor-poolexport.service /etc/systemd/system/topstor-poolexport.service
+    chmod +x /TopStor/poolexport-shutdown.sh
+    /usr/bin/systemctl daemon-reload; /usr/bin/systemctl enable --now topstor-poolexport.service 2>/dev/null || true
+  fi
   [ -f /usr/local/bin/systemctl ] && echo "WARN: /usr/local/bin/systemctl shadows /usr/bin/systemctl (§21.11); scripts here use /usr/bin/systemctl"
   true
 }

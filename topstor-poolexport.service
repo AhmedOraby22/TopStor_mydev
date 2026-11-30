@@ -1,0 +1,21 @@
+# QSD5.407 (test 648 QX-049 steps 1 and 5): export the pools at shutdown while the network and the iSCSI sessions still work.
+# Every pool mirrors a local disk with the other node's disk over iSCSI (and imports its own disks over a session to itself),
+# but the pool mounts are not ordered against the network, iscsid or the LIO target: at a graceful shutdown those went first,
+# the unmount of a pool dataset blocked in the kernel (D state, "A stop job is running ... no limit"), the node kept its
+# addresses with a dead API and the other node never took over. This unit is started at boot and does nothing then; its
+# stop runs AFTER docker has stopped (no container holds a dataset) and BEFORE iscsi/target/network/rc-local stop.
+[Unit]
+Description=TopStor: export the pools at shutdown before the network and iSCSI go
+Wants=network-online.target
+After=network-online.target network.target local-fs.target remote-fs.target iscsid.service iscsi.service iscsi-shutdown.service target.service rc-local.service NetworkManager.service
+Before=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/TopStor/poolexport-shutdown.sh
+TimeoutStopSec=240
+
+[Install]
+WantedBy=multi-user.target
