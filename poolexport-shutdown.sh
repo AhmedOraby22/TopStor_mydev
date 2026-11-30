@@ -14,13 +14,19 @@ do
   done
 done
 sleep 1
+# QSD5.410 (test 654 QX-055 step 2): the LIO block backstore of an iSCSI volume (zdN-<host>-<volume>) holds its zvol open,
+# so 'zpool export' answered "pool is busy" and the pool went down imported. This host's backstores and the data targets on
+# its own addresses are released first (pace/ciscsirelease.sh; never the :t1 disk targets); the new owner builds them again.
+[ -x /pace/ciscsirelease.sh ] && /pace/ciscsirelease.sh && echo "`date '+%T'` iSCSI backstores released (ciscsirelease.sh)" >> $log
 for pool in `/sbin/zpool list -H -o name 2>/dev/null`
 do
-  if timeout 90 /sbin/zpool export -f $pool >> $log 2>&1
+  timeout 90 /sbin/zpool export -f $pool >> $log 2>&1
+  rc=$?
+  if [ $rc -eq 0 ]
   then
     echo "`date '+%T'` exported $pool" >> $log
   else
-    echo "`date '+%T'` export of $pool failed or timed out (rc $?)" >> $log
+    echo "`date '+%T'` export of $pool failed or timed out (rc $rc)" >> $log
   fi
 done
 echo "`date '+%F %T'` shutdown: pool export done" >> $log
