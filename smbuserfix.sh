@@ -8,6 +8,9 @@
 x=`echo $@ | awk '{print $1}'`
 username=`echo $@ | awk '{print $2}'`
 userpass=`echo $@ | awk '{print $3}'`
+# QSD5.417 (test 658 QX-059 finding): the password on the command line was visible in the node's process list
+# (docker exec ... smbuserfix.sh x <user> <password>); the callers now send it on stdin, the argument stays accepted
+[ -z "$userpass" ] && IFS= read -r userpass
 ( echo "$userpass"; echo "$userpass" ) | smbpasswd -s -a "$username"
 if [ $? -ne 0 ]
 then

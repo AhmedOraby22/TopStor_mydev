@@ -46,7 +46,7 @@ then
 		currentcifs=`docker ps | egrep 'CIFS|HOM' | awk '{print $1}'`
 		if [[ ! -z $currentcifs ]]
 		then
- 			echo "$currentcifs" | while read y; do docker exec $y  sh /hostetc/smbuserfix.sh x $username $userpass;  done; 
+ 			echo "$currentcifs" | while read y; do printf '%s\n' "$userpass" | docker exec -i $y  sh /hostetc/smbuserfix.sh x $username;  done; 
 		fi
  
 	fi

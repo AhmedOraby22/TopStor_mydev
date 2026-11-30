@@ -54,7 +54,7 @@ then
 		( cp -f /TopStor/smbuserfix.sh /etc/smbuserfix.sh
 		  docker ps | awk '{print $NF}' | grep CIFS | grep -v 'CIFS_' | while read y
 		  do
-			docker exec $y  sh /hostetc/smbuserfix.sh x $username "$plain"
+			printf '%s\n' "$plain" | docker exec -i $y  sh /hostetc/smbuserfix.sh x $username
 		  done ) </dev/null >/dev/null 2>&1 &
 	fi
 	if [ -n "$params" ]

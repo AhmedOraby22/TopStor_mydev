@@ -47,8 +47,8 @@ do
  if [ $? -eq 0 ];
  then
  	echo dock=$y
- 	echo docker exec $y  sh /hostetc/smbuserfix.sh x $username $pas 
- 	docker exec $y  sh /hostetc/smbuserfix.sh x $username $pas 
+ 	echo docker exec $y  sh /hostetc/smbuserfix.sh x $username [password on stdin]
+ 	printf '%s\n' "$pas" | docker exec -i $y  sh /hostetc/smbuserfix.sh x $username
  fi
 done 
 #(echo $userpass; echo $userpass) | /usr/bin/smbpasswd -s -a $username 2>> $txtres

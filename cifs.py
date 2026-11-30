@@ -148,8 +148,9 @@ def create(leader, leaderip, myhost, myhostip, etcdip, pool, name, ipaddr, ipsub
                 if not subprocess.run(['docker','ps','-q','-f','name=^'+resname+'$'],stdout=subprocess.PIPE).stdout.decode().strip():
                     print('share container is gone, password of', username, 'not set')
                     break
-                cmdline = 'docker exec '+resname+' /hostetc/smbuserfix.sh x '+username+' '+passwd
-                subprocess.run(cmdline.split(),stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+                # QSD5.417: the password goes on stdin (on the command line it was in the node's process list)
+                subprocess.run(['docker','exec','-i',resname,'/hostetc/smbuserfix.sh','x',username],
+                               input=(passwd+'\n').encode(),stdout=subprocess.PIPE,stderr=subprocess.PIPE)
                 # QSD5.403 (test 643 step 4): a disabled account ([D...], no password) is not done; the output stays here
                 check = subprocess.run(['docker','exec',resname,'pdbedit','-v','-u',username],stdout=subprocess.PIPE,stderr=subprocess.PIPE)
                 flags = [l for l in check.stdout.decode('utf-8','replace').split('\n') if l.startswith('Account Flags')]
