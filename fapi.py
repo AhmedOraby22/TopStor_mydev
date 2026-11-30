@@ -2319,6 +2319,14 @@ def volumecreate(data):
   return jsonify({'response': 'error', 'error': 'nos3backend', 'message': 'Failed to create S3 bucket volume'}), 400
  if voltype not in VOLCREATE_TYPES:
   return jsonify({'response': 'error', 'error': 'badtype', 'message': 'Failed to create volume: unknown volume type '+voltype}), 400
+ # QSD5.412 (test 655 QX-056 step 2): the Home Folders form sent active=Yes; VolumeCreateHOME stored status:mount=Yes and
+ # cifs.py serves only records with 'active', so the home was created but never served (no container, no address).
+ # Yes/yes/true/on/1 is 'active'; No/no/false/off/0 is 'disabled'.
+ actv = str(data.get('active', '')).strip().lower()
+ if actv in ('yes', 'true', 'on', '1'):
+  data['active'] = 'active'
+ elif actv in ('no', 'false', 'off', '0'):
+  data['active'] = 'disabled'
  datastr = ''
  # the name as it was sent (login_required removes blanks, so 'q 1' would pass as 'q1'): volvalid.py, HTTP 400 and
  # nothing queued for a name the scripts cannot carry (test 647 QX-048 step 2)
