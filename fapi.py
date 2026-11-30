@@ -526,6 +526,11 @@ def param_guard(data):
  route = str(request.path).split('/api/v1/', 1)[-1].strip('/')
  raw = request.args.to_dict()
  for key, mayempty in PARAM_REQUIRED.get(route, []):
+  # QSD5.416 (test 657 QX-058 step 4): a volume type without a create script (S3, unknown) is refused by the route itself
+  # ("Failed to create S3 bucket volume" / unknown volume type); the address check here answered first with "missing
+  # parameter: ipaddress" (the S3 page has no address field)
+  if route == 'volumes/create' and key == 'ipaddress' and str(raw.get('type', '')) not in VOLCREATE_TYPES:
+   continue
   if key not in raw or (not mayempty and str(raw.get(key, '')).strip() == ''):
    return 'missing parameter: '+key
  for key in PARAM_LENKEYS:
