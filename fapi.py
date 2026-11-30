@@ -2403,7 +2403,10 @@ def volumecreate(data):
      data['domsrv'] = ''
     else:
      logmsg.sendlog('CIFS1033', 'error', 'system', data['name'],data["domsrv"])
-     return data
+     # QSD5.408 (test 649 QX-050 step 5): the reply was the request echo (HTTP 200, with the domain admin password in it),
+     # so the form showed no error and reset; now an error answer that names the host and carries no request data
+     return jsonify({'response': 'error', 'error': 'unresolvedhost',
+                     'message': 'Failed to resolve the host name: '+str(data.get('domsrv', ''))}), 400
 
   datastr = data['pool']+' '+data['name']+' '+data['size']+' '+' '+data['ipaddress']+' '+data['Subnet']+' '+data['active']+' '+data['user']+' '+data['owner']+' '+data['user']+' '+ data["domname"]+' '+ data["domsrv"]+' '+ data["domip"]+' '+ data["domadmin"]+' '+ data["dompass"]
 

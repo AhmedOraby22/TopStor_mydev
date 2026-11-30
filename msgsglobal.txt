@@ -177,7 +177,7 @@ HostManual1su13:2: : from :: Success changing cluster DNS name : and domain sear
 CIFS1001: Creating Volume : ....
 CIFS1002: Volume : already exists
 CIFS1003: Problem occurred while creating volume :
-CIFS1033: Problem occurred while creating volume :. Failed to resolve the host name : 
+CIFS1033: Problem occurred while creating volume : . Failed to resolve the host name :
 CIFS1034: Problem occurred while creating volume : . The share could not join the domain : - check the domain administrator name and password
 CIFS1004: Success creating volume :
 CIFS1005: Deleting : .....
