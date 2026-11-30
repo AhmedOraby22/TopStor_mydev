@@ -55,7 +55,12 @@ then
  oct2=`echo $ipaddr | awk -F'.' '{print $2}'`
  oct3=`echo $ipaddr | awk -F'.' '{print $3}'`
  who=$oct1'.'$oct2'.'$oct3'.*'
- ETCDCTL_API=3 /pace/etcdput.py $leaderip volumes/NFS/$myhost/$DG/$name $DG/$name/$who/rw/sync/insecure/no_root_squash/no_all_squash/$writev/$ipaddr/$ipsubnet/$active
+ # QSD5.405 (test 646 QX-047 step 3 finding): the field after no_all_squash is the owner mapping _u_<root>:<id>_u_<group>:<gid>_u_
+ # (VolumeCreateNFS); this wrote the group list there, so nfsnew.py (vol[1].split('/_u_')) raised IndexError, the share
+ # stayed down until the next VolumeCheck pass (~26 s) and the mapping was lost. The existing mapping is kept.
+ owner=`echo "$older" | grep -o '_u_[^/]*_u_[^/]*_u_' | head -n 1`
+ [ -z "$owner" ] && owner='_u_root:0_u_root:0_u_'
+ ETCDCTL_API=3 /pace/etcdput.py $leaderip volumes/NFS/$myhost/$DG/$name $DG/$name/$who/rw/sync/insecure/no_root_squash/no_all_squash/$owner/$ipaddr/$ipsubnet/$active
   stamp=`date +%s`
   leader=` ./etcdget.py $leaderip leader `
   /pace/etcdput.py $leaderip sync/volumes/${DG}_$name/request volumes_$stamp
