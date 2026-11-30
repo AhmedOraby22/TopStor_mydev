@@ -90,9 +90,13 @@ echo /pace/etcdput.py $leaderip volumes/HOMEE/$myhost/$DG/$name $DG/$name/no/yes
 
 
  #/pace/broadcasttolocal.py volumes/HOME/$myhost/$DG/$name $DG/$name/no/yes/$writev/administrator/yes/$ipaddr/$ipsubnet 
- /TopStor/VolumeActivateHome vol=$name user=$userreq
- /pace/putzpool.py 
- /TopStor/logmsg.py VolCsu01 info $userreq $name
+ # QSD5.413 (test 655 QX-056 step 4a/4b): the home was not served after a change: VolumeActivateHome was called without
+ # the leader address ($1 became "vol=...") and looks under volumes/HOME (homes are volumes/HOMEE), so it found nothing
+ # ("No Volumes"); the container of the old address was gone and none came up at the new one. The share is started as
+ # VolumeCreateHOME does (cifs.py, HOMEE). The success message went through logmsg.py outside etcdclient and was lost.
+ /TopStor/cifs.py $leader $leaderip $myhost $myhostip $etcd $DG $name $ipaddr $ipsubnet HOMEE
+ /pace/putzpool.py
+ docker exec etcdclient /TopStor/logmsg.py VolCsu01 info $userreq $name
  echo ready ;
  docker exec etcdclient /TopStor/logqueue.py `basename "$0"` finish $userreq
 fi
