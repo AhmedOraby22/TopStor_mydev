@@ -2384,6 +2384,17 @@ def volumecreate(data):
   logmsg.sendlog('Volpool1','error',loggedusers[data['token']]['user'],str(data.get('name','')))
   data['error'] = 'nopool'
   return data
+ # QSD5.419 (test 13 step 10): an ISCSI LUN bigger than the pool's free space was accepted and created (zvol without a
+ # refusal). Refused here with the same answer shape as nopool; nothing is created.
+ if data.get('type') == 'ISCSI':
+  try:
+   wanted, avail = float(data.get('size', 0)), float(allinfo['pools'][data['pool']].get('available', 0))
+  except (TypeError, ValueError):
+   wanted, avail = 0.0, 0.0
+  if wanted > avail:
+   logmsg.sendlog('Volsize1','error',loggedusers[data['token']]['user'],str(data.get('name','')))
+   data['error'] = 'sizetoobig'
+   return data
  ownerip = allinfo['hosts'][allinfo['pools'][data['pool']]['host']]['ipaddress']
  data['owner'] = allinfo['hosts'][allinfo['pools'][data['pool']]['host']]['name']
  if 'groups' in data:

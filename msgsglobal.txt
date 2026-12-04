@@ -461,6 +461,7 @@ DGfa27:2: : from :: Failed changing the read cache of pool :
 Priv1004:2: : from :: Not done, the user has no privilege for this action \: user \: :
 Priv1005:2: : from :: Privileges not changed, no such user :
 Volpool1:2: : from :: Volume not created, the pool does not exist or was not chosen : volume :
+Volsize1:2: : from :: Volume not created, the size is bigger than the free space of the pool : volume :
 Volnam01:2: : from :: Volume : not created, the name must be 1 to 32 letters, digits, _ or - and start with a letter or digit
 ISCSI1000:1: : from :: Deleting iSCSI volume :
 ISCSI1001:2: : from :: Problem occurred while deleting iSCSI volume :
