@@ -3591,8 +3591,10 @@ def offlineOrOnlineDisk(data):
             return jsonify({'response': 'error', 'message': 'newdisk is only for action=replace'}), 400
         freedisks = allinfo['raids'].get('free', {}).get('disks', [])
         oldhost = allinfo['disks'].get(disk, {}).get('host', '')
-        if newdisk not in freedisks or not oldhost or allinfo['disks'].get(newdisk, {}).get('host') != oldhost:
-            return jsonify({'response': 'error', 'message': 'newdisk must be a free disk of '+(oldhost or 'the node of '+disk)}), 400
+        # QSD5.418 (test 12 step 28): a free disk of ANY cluster node may replace a mirror member; the other node's disks are
+        # attached to the owner as iSCSI LUNs (sdX by-id), so zpool replace can use them. Same-node was too strict.
+        if newdisk not in freedisks or not oldhost or not allinfo['disks'].get(newdisk, {}).get('host'):
+            return jsonify({'response': 'error', 'message': 'newdisk must be a free disk of a cluster node'}), 400
     ownerip = allinfo['hosts'][data['owner']]['ipaddress']
     datastr = myhost + ' ' + data['user'] + ' ' + leaderip + ' ' + action + ' ' + pool + ' ' + disk + ' ' + (newdisk or '_')
     cmndstring = 'python /TopStor/actionOnDisk.py ' + datastr
