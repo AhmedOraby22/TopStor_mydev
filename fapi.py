@@ -2386,7 +2386,8 @@ def volumecreate(data):
   return data
  # QSD5.419 (test 13 step 10): an ISCSI LUN bigger than the pool's free space was accepted and created (zvol without a
  # refusal). Refused here with the same answer shape as nopool; nothing is created.
- if data.get('type') == 'ISCSI':
+ # QSD5.420 (test 15 step 8): the same for CIFS and NFS volumes (a 500G quota on a 9.5G pool was created).
+ if data.get('type') in ('ISCSI', 'CIFS', 'CIFSdom', 'NFS', 'NFS_non_container'):
   # the web form sends the size with its unit (1G); a bare number is read as GB
   unitgb = {'T': 1024.0, 'G': 1.0, 'M': 1.0 / 1024}
   try:
