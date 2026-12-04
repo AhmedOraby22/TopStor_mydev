@@ -2387,10 +2387,15 @@ def volumecreate(data):
  # QSD5.419 (test 13 step 10): an ISCSI LUN bigger than the pool's free space was accepted and created (zvol without a
  # refusal). Refused here with the same answer shape as nopool; nothing is created.
  if data.get('type') == 'ISCSI':
+  # the web form sends the size with its unit (1G); a bare number is read as GB
+  unitgb = {'T': 1024.0, 'G': 1.0, 'M': 1.0 / 1024}
   try:
-   wanted, avail = float(data.get('size', 0)), float(allinfo['pools'][data['pool']].get('available', 0))
+   raw = str(data.get('size', '0')).strip().upper()
+   mult = unitgb.get(raw[-1:], 1.0)
+   wanted = float(raw[:-1] if raw[-1:] in unitgb else raw) * mult
+   avail = float(allinfo['pools'][data['pool']].get('available', 0))
   except (TypeError, ValueError):
-   wanted, avail = 0.0, 0.0
+   wanted, avail = float('inf'), 0.0
   if wanted > avail:
    logmsg.sendlog('Volsize1','error',loggedusers[data['token']]['user'],str(data.get('name','')))
    data['error'] = 'sizetoobig'
