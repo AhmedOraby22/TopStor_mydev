@@ -367,7 +367,13 @@ leader=`/pace/etcdget.py $myclusterip leader`
 fi
 
 /TopStor/containerresolv.sh   # containers: intdns 10.11.12.7, cluster DNS, search; intdns forwards the domain (test 673)
-echo starting etcd 
+# QC-FIX F-007 (test 664 QX-065, return of node1): an etcd container left from the last run (Exited 137, not auto-removed)
+# kept its name, so `docker run --name etcd` failed and the wait for 'successfully notified init daemon' below never
+# ended (node never joined). An EXITED container of that name is removed first; its data is the /root/etcddata mount.
+for c in etcd etcdclient; do
+ for id in `docker ps -aq --filter name=^/${c}$ --filter status=exited`; do docker rm $id >/dev/null 2>&1 && echo removed exited container $c; done
+done
+echo starting etcd
 docker run -itd --rm --name etcd --hostname etcd -v /etc/localtime:/etc/localtime:ro -v /root/gitrepo/resolv.conf:/etc/resolv.conf -p $etcd:2379:2379 -v /TopStor/:/TopStor -v /root/etcddata:/default.etcd --net bridge0 moataznegm/quickstor:etcd
 
 echo starting etcdclient 
