@@ -433,8 +433,8 @@ docker run -itd --rm --privileged \
 	       echo initializing etcd params 
 	       echo docker exec etcdclient /pace/etcdput.py $myclusterip clusternode $myhost
 	       echo isprimary $isprimary >> /root/dockerlogs.txt
-	       /TopStor/etcdput.py $myclusterip ActivePartners/$myhost $mynodeip 
-	       /TopStor/etcdput.py $myclusterip leaderip $myclusterip 
+	       [ -n "$myhost" ] && /TopStor/etcdput.py $myclusterip ActivePartners/$myhost $mynodeip   # QC-FIX F-008: never hostless
+	       /TopStor/etcdput.py $myclusterip leaderip $myclusterip
 	       echo docker exec  etcdclient /TopStor/etcdput.py $myclusterip leaderip $myclusterip >> /root/dockerlogs.txt
 	       /TopStor/etcdput.py $myclusterip leader $myhost 
 	       /TopStor/etcdput.py $myclusterip nextlead/er 'None' 
@@ -560,10 +560,14 @@ docker run -itd --rm --privileged \
 	       docker rm -f react-dev-ui 2>/dev/null
 	       rm -rf $httpdf
 
-	       echo docker exec etcdclient /TopStor/etcdput.py $myclusterip ready/$myhost $mynodeip 
-	       /TopStor/etcdput.py $myclusterip ready/$myhost $mynodeip 
-	       /pace/diskref.sh $leader $myclusterip $myhost $mynodeip 
-	       /TopStor/etcdput.py $myclusterip ActivePartners/$myhost $mynodeip 
+	       # QC-FIX F-008 (test 664 QX-065, return of node1): with an empty $myhost (a setup run whose etcd was not up)
+	       # these wrote 'ready/' and 'ActivePartners/' without a host (heartbeat then kept 'ready/' alive and nextlead
+	       # became '/<ip>'), and the two prefix deletes removed the sync requests of EVERY host. Skipped without a host.
+	       if [ -n "$myhost" ]; then
+	       echo docker exec etcdclient /TopStor/etcdput.py $myclusterip ready/$myhost $mynodeip
+	       /TopStor/etcdput.py $myclusterip ready/$myhost $mynodeip
+	       /pace/diskref.sh $leader $myclusterip $myhost $mynodeip
+	       /TopStor/etcdput.py $myclusterip ActivePartners/$myhost $mynodeip
 	       stamp=`date +%s%N`
 	       /pace/etcddel.py $myclusterip sync/ready/Add_${myhost} --prefix
 	       /pace/etcddel.py $myclusterip sync/ActivePartners/Add_${myhost} --prefix
@@ -571,6 +575,9 @@ docker run -itd --rm --privileged \
 	       /TopStor/etcdput.py $myclusterip sync/ready/Add_${myhost}_$mynodeip/request/$leader ready_$stamp
 	       /TopStor/etcdput.py $myclusterip sync/ActivePartners/Add_${myhost}_$mynodeip/request/$leader ready_$stamp
 	       /TopStor/etcdput.py $myclusterip sync/ActivePartners/Add_${myhost}_$mynodeip/request ActivePartners_$stamp
+	       else
+	       echo "`date` setup: no host name (clusternode empty): ready/ActivePartners keys not written" >> /root/dockerlogs.txt
+	       fi
 	       echo running iscsi watchdog daemon
 	       /TopStor/etcddel.py $myclusterip rebootme $myhost
 	       if [ $isprimary -ne 0 ];
