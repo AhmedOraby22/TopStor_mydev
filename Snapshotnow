@@ -21,35 +21,43 @@ echo stamp=$stamp >> $cronout
 keep=`echo $oper2 | awk -F. '{print $2}'`;
 snaptype=`echo $oper2 | awk -F. '{print $1}'`;
 echo keep=$keep >> $cronout
-declare currentsnaps=`/sbin/zfs list -t snapshot | grep -w "$realoper" | grep -w "$oper2" | awk '{print $1}'`;
+# QC-FIX F-002 (test 662 QX-063 step 4): only snapshots named <type>.<keep>.<every> were counted (grep -w "$oper2") and one
+# was pruned per run, so the snapshots of a replaced schedule of the same type (other keep/every) stayed for good. Now every
+# scheduled snapshot of this type on this volume counts (oldest first by its trailing timestamp) and the oldest are pruned
+# until the new one keeps the count at keep.
+currentsnaps=`/sbin/zfs list -H -t snapshot -o name -d 1 "$realoper" 2>/dev/null | awk -F@ -v t="$snaptype." 'index($2, t) == 1' | awk -F. '{print $NF" "$0}' | sort -n | cut -d' ' -f2-`
 echo currentsnaps=$currentsnaps >> $cronout
-oldsnap=`echo "${currentsnaps[@]}" | sort | head -n 1` ;
-echo oldsnap=$oldsnap >> $cronout
-count=0
 countsnap=`echo "$currentsnaps" | grep -c .`;  # empty list = 0 (wc -l counted it as 1)
-echo countsnap=$countsnap >> $cronout 
-countsnap=$(($countsnap+1));
-echo countsnapplus=$countsnap >> $cronout
+echo countsnap=$countsnap >> $cronout
 keep=$(($keep+0));
 echo keeppluszero=$keep >> $cronout
 timenow=`date`;
 userreq='system';
 replicationflag='hi'
 isreceiver='hi'
-if (( $countsnap >  $keep )) && [ -n "$oldsnap" ]; then 
- replicationflag=$oldsnap 
+oldsnap=''
+excess=$(( $countsnap + 1 - $keep ))
+if [ $excess -gt 0 ] && [ -n "$currentsnaps" ]; then
  isreceiver=$receiver
  echo $isreceiver | grep NoReceive
  if [ $? -eq  0 ];
  then
-  docker exec etcdclient /TopStor/logmsg.py Snap1022 info $userreq $oldsnap
-  echo /sbin/zfs destroy $oldsnap > /root/tmpcron
-  /sbin/zfs destroy $oldsnap > /root/tmpcron
-  if [ $? -ne  0  ]; then
-   docker exec etcdclient /TopStor/logmsg.py Snap1023 error $userreq $oldsnap
-  else
-   docker exec etcdclient /TopStor/logmsg.py Snap1025 info $userreq $oldsnap
-  fi
+  for oldsnap in `echo "$currentsnaps" | head -n $excess`
+  do
+   replicationflag=$oldsnap
+   echo oldsnap=$oldsnap >> $cronout
+   docker exec etcdclient /TopStor/logmsg.py Snap1022 info $userreq $oldsnap
+   echo /sbin/zfs destroy $oldsnap > /root/tmpcron
+   /sbin/zfs destroy $oldsnap > /root/tmpcron
+   if [ $? -ne  0  ]; then
+    docker exec etcdclient /TopStor/logmsg.py Snap1023 error $userreq $oldsnap
+   else
+    docker exec etcdclient /TopStor/logmsg.py Snap1025 info $userreq $oldsnap
+   fi
+  done
+ else
+  # a replication sender: the receiver side prunes one, as before
+  replicationflag=`echo "$currentsnaps" | head -n 1`
  fi
 fi
 echo hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
