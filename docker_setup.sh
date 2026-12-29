@@ -250,8 +250,23 @@ else
 		fi
 	fi
 	myclusterip=`echo $mycluster | awk -F'/' '{print $1}'`
+	# QC-FIX F-013 (test 674 QX-075 step 6): a node that was leader before kept the cluster address in its old profiles
+	# (mynode = node address + cluster address, mycluster = cluster address, both autoconnect): at its return NM brought
+	# them up, the returning member held the cluster address next to the leader (duplicate on the LAN) and the "is there a
+	# cluster" ping below was answered by the node itself. The cluster address belongs to cmynode on the leader only
+	# (docker_primary.sh / shareaddr.sh); before the check it is taken off this node's old profiles and interfaces.
+	if [ -n "$myclusterip" ]; then
+		nmcli conn mod mycluster connection.autoconnect no 2>/dev/null
+		for a in `nmcli -g ipv4.addresses conn show mynode 2>/dev/null | tr ',' '\n' | tr -d ' ' | awk -F/ -v ip="$myclusterip" '$1==ip'`; do
+			nmcli conn mod mynode -ipv4.addresses $a && echo "`date` setup: $a removed from profile mynode" >> /root/dockerlogs.txt
+		done
+		ip -o -4 addr show | awk -v ip="$myclusterip" '{split($4,p,"/"); if (p[1]==ip) print $2, $4}' | while read d a; do
+			ip addr del $a dev $d && echo "`date` setup: $a removed from $d before the cluster check" >> /root/dockerlogs.txt
+		done
+	fi
+	mynode=`echo $mynode | tr -d ','`
 	mynodeip=`echo $mynode | awk -F'/' '{print $1}'`
-	
+
 	# Wait for node to be up
 	ping -w 3 $mynodeip
 	while [ $? -ne 0 ];
