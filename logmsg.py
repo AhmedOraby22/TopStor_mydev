@@ -14,12 +14,28 @@ def initlog(ldr,host):
     leaderip = ldr
     myhost = host
 
+# QC-FIX F-010 (test 672 QX-073 step 1): the containers (flask ...) get the node's /etc/localtime as a read-only bind mount
+# taken when they start, so after a cluster time-zone change datetime.now() in them still gave the old zone and every new
+# log row carried the old local time. HostManualconfigTZ writes the node's zone name to /TopStordata/timezone (mounted in the
+# containers); rows are stamped in that zone. Without the file (or an unknown name) the old behaviour stays.
+def nowlocal():
+ try:
+  with open('/TopStordata/timezone') as f:
+   name = f.read().strip()
+  if name:
+   from zoneinfo import ZoneInfo
+   return datetime.datetime.now(ZoneInfo(name))
+ except Exception:
+  pass
+ return datetime.datetime.now()
+
 def sendlog(*args):
  global leaderip, myhost
  z=[]
  knowns=[]
- dt=datetime.datetime.now().strftime("%m/%d/%Y")
- tm=datetime.datetime.now().strftime("%H:%M:%S")
+ now=nowlocal()
+ dt=now.strftime("%m/%d/%Y")
+ tm=now.strftime("%H:%M:%S")
  z=['/TopStor/logmsg2.sh', dt, tm, myhost ]
  for arg in args:
   z.append(arg)

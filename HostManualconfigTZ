@@ -40,6 +40,10 @@ fi
 echo $tz, $tzone
 echo timedatectl set-timezone $tzone
 timedatectl set-timezone $tzone
+# QC-FIX F-010: the containers keep the zone they started with (read-only /etc/localtime mount); logmsg.py stamps rows in
+# the zone named here (/TopStordata is mounted in them)
+nowzone=`timedatectl | grep zone | awk -F'zone:' '{print $2}' | awk '{print $1}'`
+[ -n "$nowzone" ] && echo $nowzone > /TopStordata/timezone
 echo $leader | grep $myhost
 if [ $? -ne 0 ];
 then
