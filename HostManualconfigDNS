@@ -26,6 +26,16 @@ echo leader=$leader, dns=$dns, searchdns=$searchdns
  then
   olddns='NoDNS'
  fi
+ # QC-FIX F-012 (test 673 QX-074): the cluster DNS set back to "not set" ('_1' from Running Nodes): this node's dnsname/
+ # dnssearch records are removed (local and cluster etcd), so the node no longer reports a cluster DNS. The OS resolver
+ # keeps the node's own network configuration (it is not rewritten here).
+ if [ "$dns" = "_1" ]; then
+  ./etcddel.py $myip dnsname/$hostname >/dev/null 2>&1
+  ./etcddel.py $myip dnssearch/$hostname >/dev/null 2>&1
+  ./etcddel.py $leaderip dnsname/$hostname >/dev/null 2>&1
+  ./etcddel.py $leaderip dnssearch/$hostname >/dev/null 2>&1
+  echo "cluster DNS cleared on $hostname"
+ fi
 else
 
  ./etcdput.py $myip dnssearch/$hostname $searchdns
