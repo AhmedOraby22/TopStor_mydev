@@ -80,6 +80,17 @@ udevadm control -R
 sed -i 's/\=enforcing/\=disabled/g' /etc/selinux/config
 echo '# init' > /etc/exports
 rm -rf /TopStordata/exportip.*
+# QC-FIX F-013b (test 674 QX-075 step 6 re-run): the old profiles must lose the cluster address BEFORE mynode is brought up
+# for the first time (here and below): F-013 cleaned them only at the cluster check, after an asynchronous "conn up mynode"
+# had already put the address back (8 s of a duplicate cluster address on the LAN). The cluster address is the one of the
+# mycluster profile; it belongs to cmynode on the leader only (docker_primary.sh / shareaddr.sh).
+earlycip=`nmcli -g ipv4.addresses conn show mycluster 2>/dev/null | cut -d, -f1 | cut -d/ -f1 | tr -d ' '`
+if [ -n "$earlycip" ]; then
+ nmcli conn mod mycluster connection.autoconnect no 2>/dev/null
+ for a in `nmcli -g ipv4.addresses conn show mynode 2>/dev/null | tr ',' '\n' | tr -d ' ' | awk -F/ -v ip="$earlycip" '$1==ip'`; do
+  nmcli conn mod mynode -ipv4.addresses $a && echo "`date` setup start: $a removed from profile mynode" >> /root/clusteraddrlog
+ done
+fi
 echo ${myhost}$cmdline | grep reboot
 if [ $? -ne 0 ];
 then
@@ -258,10 +269,14 @@ else
 	if [ -n "$myclusterip" ]; then
 		nmcli conn mod mycluster connection.autoconnect no 2>/dev/null
 		for a in `nmcli -g ipv4.addresses conn show mynode 2>/dev/null | tr ',' '\n' | tr -d ' ' | awk -F/ -v ip="$myclusterip" '$1==ip'`; do
-			nmcli conn mod mynode -ipv4.addresses $a && echo "`date` setup: $a removed from profile mynode" >> /root/dockerlogs.txt
+			nmcli conn mod mynode -ipv4.addresses $a && echo "`date` setup: $a removed from profile mynode" >> /root/clusteraddrlog
 		done
-		ip -o -4 addr show | awk -v ip="$myclusterip" '{split($4,p,"/"); if (p[1]==ip) print $2, $4}' | while read d a; do
-			ip addr del $a dev $d && echo "`date` setup: $a removed from $d before the cluster check" >> /root/dockerlogs.txt
+		# twice, 2 s apart: an asynchronous activation still in flight can apply the address after the first pass (F-013b)
+		for pass in 1 2; do
+			ip -o -4 addr show | awk -v ip="$myclusterip" '{split($4,p,"/"); if (p[1]==ip) print $2, $4}' | while read d a; do
+				ip addr del $a dev $d && echo "`date` setup: $a removed from $d before the cluster check (pass $pass)" >> /root/clusteraddrlog
+			done
+			[ $pass -eq 1 ] && sleep 2
 		done
 	fi
 	mynode=`echo $mynode | tr -d ','`
