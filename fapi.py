@@ -588,7 +588,8 @@ def param_guard(data):
  for key in PARAM_NAMECHARS.get(route, ()):
   # QX-030 step 3: a name may not start with '-' (read as an option by groupadd) or '.', nor hold '..'; '-q030' was
   # accepted and failed in the script, 'q030..x' was made on the leader only
-  if key in raw and (not re.match(r'^[A-Za-z0-9_][A-Za-z0-9._-]*$', str(raw[key])) or '..' in str(raw[key])):
+  # blanks are taken out of every value by login_required: the name checked is the one stored (test 703 step 1)
+  if key in raw and (not re.match(r'^[A-Za-z0-9_][A-Za-z0-9._-]*$', str(raw[key]).replace(' ', '')) or '..' in str(raw[key])):
    return 'invalid character in parameter: '+key
  for key in PARAM_NUMBERS.get(route, ()):
   if key in raw and not re.match(r'^[0-9]{1,9}$', str(raw[key])):
@@ -2380,7 +2381,9 @@ def volumecreate(data):
  datastr = ''
  # the name as it was sent (login_required removes blanks, so 'q 1' would pass as 'q1'): volvalid.py, HTTP 400 and
  # nothing queued for a name the scripts cannot carry (test 647 QX-048 step 2)
+ # blanks are not refused but taken out, as on every other route (test 703 QX-104 step 2: 'q104 n' -> q104n)
  rawname = request.args.get('name', data.get('name'))
+ rawname = None if rawname is None else str(rawname).replace(' ', '')
  code, reason = check_volname_coded(rawname)
  if reason:
   logmsg.sendlog(code,'error',data.get('user','system'),vollogname(rawname))
