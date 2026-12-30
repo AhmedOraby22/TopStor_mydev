@@ -3269,7 +3269,10 @@ def AddPartner(data):
             logmsg.sendlog('IPadduqfa','error','system',data['user'])
         else:
             logmsg.sendlog('IPnamuqfa','error','system',data['user'])
-        return data
+        # test 694 step 4: this answered 200 with the request echoed, so the UI reported 'Partner added successfully'
+        # for a partner that was refused and never stored
+        why = 'Invalid IP address' if isvu % 100 else 'The IP address is already in use'
+        return jsonify({'response':'error','message':why}), 400
 
  # the port must be 3001-8000, not used by another partner and not listened on by this node: nothing is authorized otherwise
  if 'port' not in data or not partner_port_free(data['port']):
