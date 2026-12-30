@@ -109,7 +109,12 @@ while true; do
     # QC-FIX F-018 (test 689 QX-090): a takeover always starts a fresh nfsd, and the kernel default NFSv4 grace and
     # lease (90 s each) held every client's OPEN in NFS4ERR_GRACE for 90 s after the server was already up (gap 190 s
     # against the 120 s limit). 15 s is enough for LAN clients to reclaim their state.
-    /usr/sbin/rpc.nfsd --debug 8 --no-udp --no-nfs-version 2 --no-nfs-version 3 --grace-time 15 --leasetime 15
+    # QC-FIX F-018b: short options only (this rpc.nfsd rejects --leasetime although its usage lists it); if it still
+    # fails, start nfsd without them rather than leave the share without a server.
+    if ! /usr/sbin/rpc.nfsd --debug 8 --no-udp --no-nfs-version 2 --no-nfs-version 3 -G 15 -L 15; then
+      echo "rpc.nfsd refused -G/-L, starting with the kernel default grace/lease"
+      /usr/sbin/rpc.nfsd --debug 8 --no-udp --no-nfs-version 2 --no-nfs-version 3
+    fi
     echo "Exporting File System..."
     if /usr/sbin/exportfs -rv; then
       /usr/sbin/exportfs
