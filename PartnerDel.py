@@ -54,8 +54,12 @@ def delpartner(*bargs):
  cmdline = '/TopStor/remotetunnelremove.sh  '+partner
  result = subprocess.run(cmdline.split(),stdout=subprocess.PIPE)
  if 'yes' not in issync:
-  cmdline = '/TopStor/SnapShotPeriodDelete '+leaderip+' '+partner+' '+'system'
-  result = subprocess.run(cmdline.split(),stdout=subprocess.PIPE)
+  # SnapShotPeriodDelete takes a period id (QSD5.346): the partner name never matched and every delete logged Snap1044
+  # (test 704, F-030); the partner's periods are the records Snapperiod/<type>/<pool>/<vol>/<id>/<partner>
+  for rec in get(leaderip, 'Snapperiod', '--prefix'):
+   if isinstance(rec, (tuple, list)) and str(rec[0]).endswith('/'+partner) and len(str(rec[0]).split('/')) >= 6:
+    cmdline = '/TopStor/SnapShotPeriodDelete '+leaderip+' '+str(rec[0]).split('/')[4]+' '+'system'
+    result = subprocess.run(cmdline.split(),stdout=subprocess.PIPE)
   stampit = str(stamp())
   dels(etcdip,'sync',partner)
   dels(etcdip,'repli',partner)
