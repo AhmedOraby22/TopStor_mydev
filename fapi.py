@@ -528,10 +528,42 @@ def body_limit():
    pass
   return jsonify({'response': 'error', 'message': 'request too large'}), 413
 
+# QX-098 (test 697 step 2): the change scripts get their parameters joined by blanks into one command line, and the
+# routes checked names one by one, so users/userdel, groups/groupdel|groupchange, users/userchange, partners/partnerdel,
+# volumes/volumeactive and pools/cachespares queued names like 'q098$(touch /tmp/x)', 'q098;id', '../q098' or '-rf'
+# (junk sync keys; AddPartner made a partner '-rf_Receiver'), and hosts/config stored ntp 'q098<newline>x'.
+# Every change call now refuses, in a name-like parameter, a shell character, a leading '-' or '../' (blanks are already
+# taken out of every parameter by login_required); and any
+# call refuses a control character (newline, tab ...) in any parameter but a secret.  Member lists, numbers and
+# passwords keep their own rules (passwords may hold '$' and '(' by user decision #13).
+SHELLSAFE_KEYS = ('name', 'alias', 'volume', 'pool', 'tenant', 'owner', 'active', 'type', 'host', 'hostname',
+                  'snapshot', 'partner', 'receiver', 'chapuser', 'username', 'groupname', 'rootname', 'cache_disks',
+                  'cache_disks[]', 'disks[]', 'cache[]', 'disk', 'actualdisk')
+SHELLSAFE_BAD = re.compile(r'[$`;|&<>()\\\'"*?!{}\[\]]')
+def shell_refusal(route, raw):
+ last = route.split('/')[-1]
+ for key in raw:
+  if key in SECRET_KEYS or key.lower() in CHAP_SECRETS or 'pass' in key.lower():
+   continue
+  for v in request.args.getlist(key):
+   if re.search(r'[\x00-\x1f\x7f]', str(v)):
+    return 'invalid character in parameter: '+key
+ if DEBOUNCE_READ.search(last):
+  return None
+ for key in SHELLSAFE_KEYS:
+  for v in request.args.getlist(key):
+   v = str(v)
+   if SHELLSAFE_BAD.search(v) or v.startswith('-') or '../' in v or v.startswith('..'):
+    return 'invalid character in parameter: '+key
+ return None
+
 def param_guard(data):
  """None when the call may go on, else the refusal message (QX-002)."""
  route = str(request.path).split('/api/v1/', 1)[-1].strip('/')
  raw = request.args.to_dict()
+ bad = shell_refusal(route, raw)
+ if bad:
+  return bad
  for key, mayempty in PARAM_REQUIRED.get(route, []):
   # QSD5.416 (test 657 QX-058 step 4): a volume type without a create script (S3, unknown) is refused by the route itself
   # ("Failed to create S3 bucket volume" / unknown volume type); the address check here answered first with "missing
