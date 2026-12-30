@@ -56,7 +56,11 @@ then
  stamp=`date +%s%N`
  ETCDCTL_API=3 /pace/etcdput.py $leaderip sync/volumes/${pDG}_$name/request volumes_${name}_$stamp
  ETCDCTL_API=3 /pace/etcdput.py $leaderip sync/volumes/${pDG}_$name/request/$leader volumes_${name}_$stamp
- /TopStor/SnapShotPeriodDelete $leaderip $volname $userreq
+ # test 698 step 12: SnapShotPeriodDelete takes a period id (QSD5.346), not the volume name: the name never matched and
+ # every volume delete logged Snap1044; the volume's own periods (Snapperiod/<type>/<pool>/<vol>/<id>/<receiver>) go one by one
+ for periodid in `/pace/etcdget.py $leaderip Snapperiod --prefix | grep -o "/$volname/[^/']*/" | awk -F/ '{print $3}' | sort -u`; do
+  /TopStor/SnapShotPeriodDelete $leaderip $periodid $userreq
+ done
  echo /sbin/zfs destroy -rf $pDG/$volname 
  /sbin/zfs unmount -f $pDG/$volname 
  /sbin/zfs destroy -rf $pDG/$volname 
