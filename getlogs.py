@@ -30,7 +30,12 @@ def onedaylog():
      onedaylogdic['failedlogon'].append(res)
  return onedaylogdic
 
-def notifthis(notifbody,loc=3):
+def keyuser(user, keynames=None):
+ # QC-FIX F-021 (test 691 QX-092 step 5): a change made with an API key is shown as 'apikey <name>' (API-USER-GUIDE.md
+ # section 11); the scripts log the key name as the user, and key names never clash with user or group names
+ return 'apikey '+user if keynames and user in keynames else user
+
+def notifthis(notifbody,loc=3,keynames=None):
  msg = logdict[notifbody[loc]]
  msgbody = '.'
  notifc = 6
@@ -46,11 +51,11 @@ def notifthis(notifbody,loc=3):
   elif len(word) > 0:
    msgbody = msgbody[:-1]+' '+word+'.' 
  notif = { 'importance':msg[0].replace(':',''), 'msgcode': notifbody[3], 'date':notifbody[0], 'time':notifbody[1],
-	 'host':notifbody[2], 'type':notifbody[4], 'user': notifbody[5], 'msgbody': msgbody[1:]} 
+	 'host':notifbody[2], 'type':notifbody[4], 'user': keyuser(notifbody[5], keynames), 'msgbody': msgbody[1:]} 
  return notif
 
 
-def getlogs(lines=100, *args):
+def getlogs(lines=100, *args, keynames=None):
  notiflist = []
  cmd = 'tail -n '+str(lines)+' /TopStordata/TopStorglobal.log'
  result=subprocess.run(cmd.split(' '),stdout=subprocess.PIPE)
@@ -61,7 +66,7 @@ def getlogs(lines=100, *args):
     continue
    notifbody[3],notifbody[4],notifbody[5] = notifbody[5],notifbody[3],notifbody[4]
    try:
-    notiflist.append(notifthis(notifbody=notifbody))
+    notiflist.append(notifthis(notifbody=notifbody, keynames=keynames))
    except KeyError:
     # a line whose code is not in msgsglobal.txt (e.g. the LogError lines of logmsg2.sh) must not fail info/logs
     continue

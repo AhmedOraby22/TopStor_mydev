@@ -24,7 +24,7 @@ from etcddellocal import etcddel  as dels
 from etcdput import etcdput as put
 from sendhost import sendhost
 from socket import gethostname as hostname
-from getlogs import getlogs, onedaylog
+from getlogs import getlogs, onedaylog, keyuser
 from fapistats import allvolstats, cpuperf
 from datetime import datetime
 from getallraids import newraids
@@ -310,6 +310,13 @@ def _apikey_record(raw):
 
 def _apikey_value(rec):
  return '/'.join(str(rec[k]) or '-' for k in ('access','status','created','createdby','lastused','revoked','salt','hash'))
+
+def apikey_names():
+ # QC-FIX F-021: names of the existing API keys (for the 'apikey <name>' label in logs and notifications)
+ try:
+  return set(apikeys_all().keys())
+ except Exception:
+  return set()
 
 def apikeys_all():
  # name -> record, read from the leader's etcd (a revoke is effective at once, on whichever node the call arrives)
@@ -2007,7 +2014,7 @@ def getonedaylog(data):
 def getalllogs(data):
  if 'baduser' in data['response']:
       return {'response': 'baduser'}
- notif = getlogs()
+ notif = getlogs(keynames=apikey_names())   # QC-FIX F-021: key users shown as 'apikey <name>'
  return jsonify({'alllogs': notif})
 
 @app.route('/api/v1/info/commandlog', methods=['GET','POST'])
@@ -2093,7 +2100,7 @@ def getnotification(data):
   elif len(word) > 0:
    msgbody = msgbody[:-1]+' '+word+'.' 
  notif = { 'isinsync': isinsync, 'importance':msg[0].replace(':',''), 'msgcode': notifbody[3], 'date':notifbody[0], 'time':notifbody[1],
-	 'host':notifbody[2], 'type':notifbody[4], 'user': notifbody[5], 'msgbody': msgbody[1:],'requests':requestdict, 'response':'Ok'}
+	 'host':notifbody[2], 'type':notifbody[4], 'user': keyuser(notifbody[5], apikey_names()), 'msgbody': msgbody[1:],'requests':requestdict, 'response':'Ok'}
  return jsonify(notif)
 
 # QSD5.348 (test 663 QX-064): volumes/snapshots/create had no parameter check: a missing key, an unknown snapsel or owner was a
