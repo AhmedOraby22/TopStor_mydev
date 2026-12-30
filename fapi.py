@@ -2381,7 +2381,7 @@ def volumecreate(data):
  getalltime()
  if data.get('pool') not in allinfo['pools']:
   # no pool chosen / unknown pool: a clean answer instead of a KeyError (HTTP 500)
-  logmsg.sendlog('Volpool1','error',loggedusers[data['token']]['user'],str(data.get('name','')))
+  logmsg.sendlog('Volpool1','error',data['user'],str(data.get('name','')))
   data['error'] = 'nopool'
   return data
  # QSD5.419 (test 13 step 10): an ISCSI LUN bigger than the pool's free space was accepted and created (zvol without a
@@ -2398,7 +2398,7 @@ def volumecreate(data):
   except (TypeError, ValueError):
    wanted, avail = float('inf'), 0.0
   if wanted > avail:
-   logmsg.sendlog('Volsize1','error',loggedusers[data['token']]['user'],str(data.get('name','')))
+   logmsg.sendlog('Volsize1','error',data['user'],str(data.get('name','')))
    data['error'] = 'sizetoobig'
    return data
  ownerip = allinfo['hosts'][allinfo['pools'][data['pool']]['host']]['ipaddress']
@@ -2663,11 +2663,11 @@ def volumeconfig(data):
             print('ip is valid')
         else:
             if isvu < 100:
-                logmsg.sendlog('IPaddrfa','error','system',loggedusers[data['token']]['user'])
+                logmsg.sendlog('IPaddrfa','error','system',data['user'])
             elif isvu > 10 and isvu < 120: 
-                logmsg.sendlog('IPadduqfa','error','system',loggedusers[data['token']]['user'])
+                logmsg.sendlog('IPadduqfa','error','system',data['user'])
             else:
-                logmsg.sendlog('IPnamuqfa','error','system',loggedusers[data['token']]['user'])
+                logmsg.sendlog('IPnamuqfa','error','system',data['user'])
             return data
  if data['owner'] == leader:
   ownerip = leaderip
@@ -2802,11 +2802,11 @@ def hostconfig(data):
         print('ip is valid')
     else:
         if isvu < 100:
-            logmsg.sendlog('IPaddrfa','error','system',loggedusers[data['token']]['user'])
+            logmsg.sendlog('IPaddrfa','error','system',data['user'])
         elif isvu > 10 and isvu < 120: 
-            logmsg.sendlog('IPadduqfa','error','system',loggedusers[data['token']]['user'])
+            logmsg.sendlog('IPadduqfa','error','system',data['user'])
         else:
-            logmsg.sendlog('IPnamuqfa','error','system',loggedusers[data['token']]['user'])
+            logmsg.sendlog('IPnamuqfa','error','system',data['user'])
         return data
  if 'cluster' in data:
     dataip = data['cluster'].split('/')[0]   
@@ -2818,13 +2818,13 @@ def hostconfig(data):
         print('ip is valid')
     else:
         if isvu == 1:
-            logmsg.sendlog('IPaddrclufa','error','system',loggedusers[data['token']]['user'])
+            logmsg.sendlog('IPaddrclufa','error','system',data['user'])
         elif isvu < 100:
-            logmsg.sendlog('IPaddrfa','error','system',loggedusers[data['token']]['user'])
+            logmsg.sendlog('IPaddrfa','error','system',data['user'])
         elif isvu > 10 and isvu < 120: 
-            logmsg.sendlog('IPadduqfa','error','system',loggedusers[data['token']]['user'])
+            logmsg.sendlog('IPadduqfa','error','system',data['user'])
         else:
-            logmsg.sendlog('IPnamuqfa','error','system',loggedusers[data['token']]['user'])
+            logmsg.sendlog('IPnamuqfa','error','system',data['user'])
         return data
 
  datastr = ''
@@ -3173,7 +3173,7 @@ def UnixAddGroup(data):
   usrstr = usrstr[:-1]
 
  if int(is_unique_name(data['name']))==1000:
-    logmsg.sendlog('IPnamuqfa','error','system',loggedusers[data['token']]['user'])
+    logmsg.sendlog('IPnamuqfa','error','system',data['user'])
     return data
  cmndstring = '/TopStor/UnixAddGroup '+leaderip+' '+data['name']+' '+' users'+usrstr+' '+data['user']
  postchange(cmndstring)
@@ -3257,16 +3257,16 @@ def AddPartner(data):
         print('ip is valid')
  else:
         if isvu < 100:
-            logmsg.sendlog('IPaddrfa','error','system',loggedusers[data['token']]['user'])
+            logmsg.sendlog('IPaddrfa','error','system',data['user'])
         elif isvu > 10 and isvu < 120: 
-            logmsg.sendlog('IPadduqfa','error','system',loggedusers[data['token']]['user'])
+            logmsg.sendlog('IPadduqfa','error','system',data['user'])
         else:
-            logmsg.sendlog('IPnamuqfa','error','system',loggedusers[data['token']]['user'])
+            logmsg.sendlog('IPnamuqfa','error','system',data['user'])
         return data
 
  # the port must be 3001-8000, not used by another partner and not listened on by this node: nothing is authorized otherwise
  if 'port' not in data or not partner_port_free(data['port']):
-  logmsg.sendlog('Partnportfa','error','system',loggedusers[data['token']]['user'])
+  logmsg.sendlog('Partnportfa','error','system',data['user'])
   return 'select another port'
 
  print('##########################33333')
@@ -3330,12 +3330,12 @@ def UnixAddUser(data):
  code, reason = check_new_user_coded(rawname, request.args.get('Password', data.get('Password')))
  if reason:
   # every rejection is reported through logmsg, with a message that says what was wrong
-  logmsg.sendlog(code,'error',loggedusers[data['token']]['user'],logname(rawname))
+  logmsg.sendlog(code,'error',data['user'],logname(rawname))
   data['adduser'] = 'rejected: '+reason
   data['response'] = 'rejected'
   return data
  if str(get('usersinfo/'+data['name'])[0]) not in ('_1', '-1', '', 'None'):
-  logmsg.sendlog('Unlin1021uu','error',loggedusers[data['token']]['user'],data['name'])
+  logmsg.sendlog('Unlin1021uu','error',data['user'],data['name'])
   data['adduser'] = 'rejected: a user with this name already exists'
   data['response'] = 'rejected'
   return data
@@ -3348,16 +3348,16 @@ def UnixAddUser(data):
         print('ip is valid')
     else:
         if isvu < 100:
-            logmsg.sendlog('IPaddrfa','error','system',loggedusers[data['token']]['user'])
+            logmsg.sendlog('IPaddrfa','error','system',data['user'])
         elif isvu > 10 and isvu < 120: 
-            logmsg.sendlog('IPadduqfa','error','system',loggedusers[data['token']]['user'])
+            logmsg.sendlog('IPadduqfa','error','system',data['user'])
         else:
-            logmsg.sendlog('IPnamuqfa','error','system',loggedusers[data['token']]['user'])
+            logmsg.sendlog('IPnamuqfa','error','system',data['user'])
         return data
 
 
  if int(is_unique_name(data['name']))==1000:
-    logmsg.sendlog('IPnamuqfa','error','system',loggedusers[data['token']]['user'])
+    logmsg.sendlog('IPnamuqfa','error','system',data['user'])
     data['adduser'] = 'rejected: the name is already used by a user, a group or a volume'
     return data
     

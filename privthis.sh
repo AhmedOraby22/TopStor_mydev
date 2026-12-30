@@ -6,7 +6,14 @@ userreq=` echo $@ | awk '{print $2}'`;
 modpriv=` echo $@ | awk '{print $1}'`;
 superuser='admin';
 sysuser='system';
+# QC-FIX F-020 (test 691 QX-092 step 2): an active write API key may run change calls (API-USER-GUIDE.md: fapi.py
+# already refuses keys the never/read-only routes before anything is queued); a key has no usersinfo row, so its
+# create/delete scripts exited silently. apikeys/<name> = access/status/created/...
+keyrec=`docker exec etcdclient /TopStor/etcdgetlocal.py apikeys/$userreq 2>/dev/null`
 if [[ $sysuser == $userreq || $superuser == $userreq ]];
+then
+  echo true;
+elif [ -n "$userreq" ] && echo "$keyrec" | grep -q '^write/active/';
 then
   echo true;
 else
