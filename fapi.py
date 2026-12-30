@@ -3300,6 +3300,12 @@ def AddPartner(data):
  for key, pat in (('alias', r'[A-Za-z0-9.-]{1,64}'), ('type', r'[A-Za-z]{1,32}'), ('pass', r'[^\s/_:]{1,128}')):
   if not re.fullmatch(pat, str(data.get(key, ''))):
    return jsonify({'response':'error','message':'invalid character in parameter: '+key}), 400
+ # QX-106 step 4 (F-031): an alias already held by a partner (any type) was overwritten (same key Partner/<alias>_<type>)
+ # with no message; Partner1001 'Partner <alias> already exists' was never sent
+ for rec in get('Partner', '--prefix'):
+  if isinstance(rec, (tuple, list)) and str(rec[0]).split('/', 1)[-1].rsplit('_', 1)[0] == data['alias']:
+   logmsg.sendlog('Partner1001','error',data['user'],data['alias'])
+   return jsonify({'response':'error','message':'the partner alias is already in use: '+data['alias']}), 400
  isvu =  int(is_valid_ip(data['ip']))+int(is_unique_ip(data['ip']))
  if isvu == 0:
         print('ip is valid')
