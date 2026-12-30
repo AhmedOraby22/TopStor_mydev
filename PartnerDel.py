@@ -63,6 +63,16 @@ def delpartner(*bargs):
   put(leaderip, 'sync/Partnr/Del_'+partner.replace('_',':::')+':yes:'+userreq+'/request','Partnr_'+stampit)
   dosync(myhost,'Partnr_', 'sync/Partnr/Del_'+partner.replace('_',':::')+':yes:'+userreq+'/request','Partnr_'+stampit) 
  
+ # PartnerAdd.py writes pushusers = <alias>/<clusterip> for a Receiver; it stayed after the delete (test 704, F-029)
+ try:
+  alias = partner.split('_')[0]
+  pushed = get(leaderip, 'pushusers')
+  if pushed and str(pushed[0]).startswith(alias+'/'):
+   import os
+   subprocess.run(['etcdctl', '--endpoints=http://'+leaderip+':2379', 'del', 'pushusers'], stdout=subprocess.PIPE,
+                  env=dict(os.environ, ETCDCTL_API='3'), timeout=10)
+ except Exception as e:
+  print('pushusers not removed:', e)
  sendlog('Partner1004','info',userreq,partner)
 
 if __name__=='__main__':
