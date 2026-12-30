@@ -540,6 +540,10 @@ SHELLSAFE_KEYS = ('name', 'alias', 'volume', 'pool', 'tenant', 'owner', 'active'
                   'snapshot', 'partner', 'receiver', 'chapuser', 'username', 'groupname', 'rootname', 'cache_disks',
                   'cache_disks[]', 'disks[]', 'cache[]', 'disk', 'actualdisk')
 SHELLSAFE_BAD = re.compile(r'[$`;|&<>()\\\'"*?!{}\[\]]')
+class ShellRefusal(str):
+ """A shell_refusal message: answered with HTTP 400, like the route checks it runs before (AddPartner alias/type,
+ hosts/config alias); a 200 'error' made the Partners page report 'Partner added successfully' (test 697 re-sweep)."""
+
 def shell_refusal(route, raw):
  last = route.split('/')[-1]
  for key in raw:
@@ -547,14 +551,14 @@ def shell_refusal(route, raw):
    continue
   for v in request.args.getlist(key):
    if re.search(r'[\x00-\x1f\x7f]', str(v)):
-    return 'invalid character in parameter: '+key
+    return ShellRefusal('invalid character in parameter: '+key)
  if DEBOUNCE_READ.search(last):
   return None
  for key in SHELLSAFE_KEYS:
   for v in request.args.getlist(key):
    v = str(v)
    if SHELLSAFE_BAD.search(v) or v.startswith('-') or '../' in v or v.startswith('..'):
-    return 'invalid character in parameter: '+key
+    return ShellRefusal('invalid character in parameter: '+key)
  return None
 
 def param_guard(data):
@@ -672,6 +676,8 @@ def debounced(f, data, apikey=False):
     _debounce.pop(key, None)
 
 def param_refusal(msg):
+ if isinstance(msg, ShellRefusal):
+  return jsonify({'response': 'error', 'message': str(msg)}), 400
  return jsonify({'response': 'error', 'message': msg})
 
 COMMAND_LOG_PATH = '/TopStordata/cmdaudit.log'
