@@ -34,6 +34,7 @@ from raid5060 import selectraid50, selectraid60, raidwidthof
 from secrets import token_hex
 from time import time as timestamp
 import logmsg
+from sendhost import masksecrets
 from collectNodeConfig import getConfig, downloadConfig
 import zipfile
 from time import sleep
@@ -2239,7 +2240,7 @@ def volumesnapshotscreate(data):
  else:
    datastr += data['receiver']
  print('#############################')
- print(data)
+ print(masksecrets(data))   # QC-FIX F-040
  print(datastr)
  print('###########################')
  cmndstring = '/TopStor/SnapshotCreate'+datastr+' '+data['user']
@@ -2520,7 +2521,7 @@ def volumecreate(data):
  print('#############################')
  with open('/TopStordata/volcreate','a') as f:
     f.write(str(data)+'\n'+'owner '+str(data['owner'])+'\n')
- print(data)
+ print(masksecrets(data))   # QC-FIX F-040
  print(datastr.replace(chapmask, '***') if chapmask else datastr)
  print('###########################')
  if 'ISCSI' not in data['type']:
@@ -2603,7 +2604,7 @@ def testlogin():
 def login():
  data = request.args.to_dict()
  print('#######################')
- print(data)
+ print(masksecrets(data))   # QC-FIX F-040
  print('#######################')
  # a request without user or pass is a failed login (it was a KeyError -> HTTP 500, QX-001)
  if not data.get('user'):
@@ -2812,7 +2813,7 @@ def changepass(data):
   data['error'] = 'noprivilege'
   return data
  print('#############################')
- print(data)
+ print(masksecrets(data))   # QC-FIX F-040
  print('###########################')
  config(leader, leaderip,myhost, data)
  return data
@@ -2914,7 +2915,7 @@ def hostconfig(data):
   datastr += ele+'='+data[ele]+' '
  datastr = datastr[:-1]
  print('#############################')
- print(data)
+ print(masksecrets(data))   # QC-FIX F-040
  print('###########################')
 
  if 'discovered' in data:
@@ -2993,7 +2994,7 @@ def volumesnapshotrol(data):
 # z= cmndstring.split(' ')
 # msg={'req': 'Pumpthis', 'reply':z}
  print('##################################')
- print(data)
+ print(masksecrets(data))   # QC-FIX F-040
  print('################################333')
 # sendhost(ownerip, str(msg),'recvreply',myhost)
         		 
@@ -3038,7 +3039,7 @@ def volumesnapshotdel(data):
 # z= cmndstring.split(' ')
 # msg={'req': 'Pumpthis', 'reply':z}
  print('##################################')
- print(data)
+ print(masksecrets(data))   # QC-FIX F-040
  print('################################333')
 # sendhost(ownerip, str(msg),'recvreply',myhost)
         		 
@@ -3114,7 +3115,7 @@ def volumedel(data):
 # z= cmndstring.split(' ')
 # msg={'req': 'Pumpthis', 'reply':z}
  print('##################################')
- print(data)
+ print(masksecrets(data))   # QC-FIX F-040
  print('################################333')
 # sendhost(ownerip, str(msg),'recvreply',myhost)
         		 
@@ -3361,7 +3362,7 @@ def AddPartner(data):
   return 'select another port'
 
  print('##########################33333')
- print(data)
+ print(masksecrets(data))   # QC-FIX F-040
  print('##########################33333')
  cmdstring = '/TopStor/PartnerAdd.py '+data['ip']+' '+data['alias']+' '+data['type']+' '+data['port']+' '+data['pass']+' '+data['user'] + ' init'
  postchange(cmdstring)

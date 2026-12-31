@@ -3,6 +3,7 @@ import socket, subprocess,sys, datetime, re
 from uservalid import check_password
 from time import sleep
 from logqueue import queuethis, initqueue
+from sendhost import masksecrets
 from etcdgetpy import etcdget as get
 from etcdput import etcdput as put
 from etcddel import etcddel as dels 
@@ -39,7 +40,7 @@ def config(leader, leaderip, myhost, *bargs):
   if arglist[key] == -1:
    arglist[key] = '-1'
  with open('/TopStordata/Hostconfig','w') as f:
-  f.write(str(arglist)+'\n')
+  f.write(str(masksecrets(arglist))+'\n')   # QC-FIX F-040
  stampi = str(stamp())
  ######### managing port bonds ###############
  if any(key in arglist for key in ['nmports', 'cmports', 'dports', 'iports']):

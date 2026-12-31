@@ -4,7 +4,7 @@ from time import time
 from etcdput import etcdput as put
 from etcdgetlocalpy import etcdget as getlocal
 from ast import literal_eval as mtuple
-from sendhost import sendhost
+from sendhost import sendhost, masksecrets
 
 leaderip = ''
 myhost = ''
@@ -22,7 +22,7 @@ def queuethis(*args):
  tm=datetime.datetime.now().strftime("%H:%M:%S")
  z=['/TopStor/logqueue2.sh', dt, tm, myhost ]
  for arg in args:
-  z.append(arg)
+  z.append(masksecrets(arg))   # QC-FIX F-040: the queue row is a status row, never the secrets
  z.append(int(time()*1000))
  with open('/root/logqueuetmp','w') as f:
   f.write(str(z))

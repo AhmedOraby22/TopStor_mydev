@@ -1,10 +1,22 @@
 #!/usr/bin/python3
-import pika
+import pika, re
 from ast import literal_eval as mtuple
+
+# QC-FIX F-040 (test 2939 QX-233 step 2): the debug files and the queue rows held passwords and tokens in clear
+SECRETKEYS = re.compile(r'(pass|token|chappas|secret)', re.I)
+def masksecrets(obj):
+ """a copy of obj (dict/list/tuple/str) with the values of secret-looking keys replaced by '****'"""
+ if isinstance(obj, dict):
+  return {k: ('****' if SECRETKEYS.search(str(k)) and obj[k] not in ('', None) else masksecrets(obj[k])) for k in obj}
+ if isinstance(obj, (list, tuple)):
+  return type(obj)(masksecrets(x) for x in obj)
+ if isinstance(obj, str):
+  return re.sub(r"""(['"]?[A-Za-z_]*(?:pass|token|chappas|secret)[A-Za-z_]*['"]?\s*[:=]\s*)(['"])[^'"]*\2""", r"\1\2****\2", obj, flags=re.I)
+ return obj
 
 def sendhost(host, req, que, frmhst, port=5672):
  with open('/root/sendhostparam','a') as f:
-  f.write(host+' '+str(req)+' '+str(que)+' '+str(frmhst)+'\n')
+  f.write(host+' '+masksecrets(str(req))+' '+str(que)+' '+str(frmhst)+'\n')
 # Check if the file needs to be pruned
  with open('/root/sendhostparam', 'r') as f:
         lines = f.readlines()
