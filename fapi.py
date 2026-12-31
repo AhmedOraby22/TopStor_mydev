@@ -558,6 +558,9 @@ def shell_refusal(route, raw):
  for key in SHELLSAFE_KEYS:
   for v in request.args.getlist(key):
    v = str(v)
+   # QC-FIX F-044 (test 2940 QX-237 step 5): chapuser=- is a CHAP reserved word: the route refuses it with ISCSIfa02
+   if key == 'chapuser' and v.strip().lower() in CHAP_RESERVED:
+    continue
    if SHELLSAFE_BAD.search(v) or v.startswith('-') or '../' in v or v.startswith('..'):
     return ShellRefusal('invalid character in parameter: '+key)
  return None
