@@ -91,13 +91,16 @@ echo iam in >> /root/tmp2
  # QSD5.327 (test 634 / 630): the pool is exported for a moment below; its standby (poolnxt/<pool>) must not import it in that
  # window.  zpooltoimport.py imports no pool that has this marker; it is removed after the destroy.
  ETCDCTL_API=3 /pace/etcdput.py $leaderip pooldeleting/$pool `date +%s`
+ # test 2947 cleanup (F-050): read the pool guid first; a second (stale) label set with the same pool name on another disk
+ # made 'zpool import $pool' fail ("more than one matching pool, import by numeric ID instead") and the destroy then failed
+ poolguid=`/sbin/zpool get -H -o value guid $pool 2>/dev/null`
  /sbin/zpool export -f $pool
  sleep 1
  # the import right after the export sometimes finds no pool ("cannot import: no such pool available") while the
  # devices are rescanned: the destroy then failed, the pool stayed exported and a node re-imported it later (QSD5.286)
  imptry=0
  while :; do
-  /sbin/zpool import $pool 2>/root/dgdestroyerror && break
+  /sbin/zpool import ${poolguid:-$pool} 2>/root/dgdestroyerror && break
   imptry=$((imptry+1))
   echo "zpool import $pool retry $imptry: `cat /root/dgdestroyerror`" >> /root/dgdestroyretry
   [ $imptry -ge 10 ] && break
