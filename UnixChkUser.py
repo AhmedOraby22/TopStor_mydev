@@ -10,7 +10,8 @@ import subprocess
 def setlogin(leaderip,myhost, user,passw,token=0):
  
  with open('/TopStordata/chkuser','w') as f:
-  f.write(" ".join([leaderip,myhost, user,passw,str(token),'\n']))
+  # QC-FIX F-036: this debug line held the clear-text password and the token of the last login
+  f.write(" ".join([leaderip,myhost, user,'token' if len(str(token)) >= 2 else 'password','\n']))
  if len(str(token)) < 2:
   oldpass = str(get(leaderip, 'usershash/'+user)[0])
   if len(oldpass) < 3:
