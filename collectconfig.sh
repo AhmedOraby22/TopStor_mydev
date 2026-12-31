@@ -104,5 +104,9 @@ echo sync request status
 /pace/etcdget.py $leaderip sync --prefix | grep -v initial 
 echo '############################################################################################################################################'
 echo syncing result 
-/pace/checksyncs.py syncrequest $leaderip $myhost 
+# test 2949 step 2 (F-054): this report ran a full '/pace/checksyncs.py syncrequest' pass here (it applies every pending sync;
+# over 20 min on a loaded node). It runs inside the node's one-at-a-time command consumer (topstorrecvreply), so every later
+# cluster command to the node (volume changes, log rows) waited behind the report. The syncrequest looper applies the syncs;
+# the report only shows the state (the sync request status above and the insync flag).
+echo isinsync: `timeout 20 docker exec etcdclient /TopStor/etcdgetlocal.py isinsync 2>/dev/null`
 echo '############################################################################################################################################'
