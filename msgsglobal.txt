@@ -470,6 +470,7 @@ ISCSI1002:1: : from :: Success deleting iSCSI volume :
 ISCSI1004:1: : from :: Creating iSCSI volume :
 ISCSI1006:2: : from :: Problem occurred while creating iSCSI volume :
 ISCSI1007:2: : from :: Success creating iSCSI volume :
+ISCSIfa03:2: : from :: iSCSI volume : is refused: CHAP must be the same for every iSCSI volume on address :
 Poolcap90:1: : from :: Pool : is above 90 percent of its real capacity, free space left : 
 ApiKey1000:1: : from :: API key : created
 ApiKey1001:1: : from :: API key : regenerated, the old key no longer works

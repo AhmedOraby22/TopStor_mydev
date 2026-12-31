@@ -2434,6 +2434,23 @@ def volumecreate(data):
         err, msg = 'nameinuse', 'the name is already in use by a user or a group: '+str(data['name'])
     return jsonify({'response': 'error', 'error': err, 'message': msg}), 400
  getalltime()
+ # QC-FIX F-037 (test 2938 QX-229 step 3): one portal address is one TPG, and CHAP is set on the TPG: a CHAP LUN on an
+ # address that serves no-CHAP LUNs switched authentication on and locked their initiators out. Every iSCSI volume on one
+ # address must have the same CHAP user (no CHAP and the old built-in pair both mean no CHAP).
+ if 'ISCSI' in str(data.get('type', '')):
+  nochap = lambda u: '' if str(u) in ('', CHAP_NONE, CHAP_CLEAR, 'None', 'MoatazNegm') else str(u)
+  want = nochap(chapuser)
+  for vname, vol in list(allinfo.get('volumes', {}).items()):
+   if not isinstance(vol, dict) or 'ISCSI' not in str(vol.get('prot', '')):
+    continue
+   if str(vol.get('ipaddress', '')) != str(data.get('ipaddress', '')):
+    continue
+   have = nochap(vol.get('chapuser', CHAP_NONE))
+   if have != want:
+    what = 'has no CHAP' if have == '' else 'has CHAP user '+have
+    logmsg.sendlog('ISCSIfa03','error',data.get('user','system'),str(data.get('name','')),str(data.get('ipaddress','')))
+    return jsonify({'response': 'error', 'error': 'chapmismatch',
+                    'message': 'CHAP must be the same for every iSCSI volume on '+str(data.get('ipaddress',''))+': volume '+str(vname)+' '+what}), 400
  if data.get('pool') not in allinfo['pools']:
   # no pool chosen / unknown pool: a clean answer instead of a KeyError (HTTP 500)
   logmsg.sendlog('Volpool1','error',data['user'],str(data.get('name','')))
