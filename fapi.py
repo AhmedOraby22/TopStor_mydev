@@ -2779,6 +2779,12 @@ def volumeconfig(data):
  if 'baduser' in data['response']:
   return {'response': 'baduser'}
  getalltime()
+ # test 2948 step 3 (F-052): an unknown volume was a KeyError (HTTP 500, nothing logged): a clean answer, VolCfa01 logged
+ if str(data.get('volume', '')) not in allinfo['volumes']:
+  logmsg.sendlog('VolCfa01', 'error', data.get('user', 'system'), str(data.get('volume', '')), 'novolume')
+  data['response'] = 'error'
+  data['error'] = 'novolume'
+  return data
  volume = allinfo['volumes'][data['volume']]
  # iSCSI CHAP (test 653 QX-054 step 5/6): checked first (HTTP 400, nothing changed); the secret is in no answer
  chapuser, chaptoken = None, None
@@ -2850,6 +2856,13 @@ def volumeconfig(data):
    data['groups'] = 'NoGroup'
   if 'groups' in data:
    data['groups'] = only_everyone(data['groups'])
+  # test 2948 (F-052): a volume known only from its dataset (its volumes/ record lost, not yet re-written by VolumeCheck)
+  # has no groups: that was a KeyError (HTTP 500); refused cleanly, nothing changed, retry once the record is back
+  if 'groups' not in volume and 'groups' not in data:
+   logmsg.sendlog('VolCfa01', 'error', data.get('user', 'system'), str(data.get('volume', '')), 'norecord')
+   data['response'] = 'error'
+   data['error'] = 'norecord'
+   return data
   for ele in data:
    if ele != 'quota':   # the record's quota stays the GB number from zfs (putzpool), not the request's '2G'
     volume[ele] = data[ele]
