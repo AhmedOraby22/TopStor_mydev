@@ -195,6 +195,11 @@ def getall(leadip, alldsks='0'):
      volumesdict[volume['name']].update(thevolume) 
     volumesdict[volume['name']]['snapshots'] = volumesnapshots
     volumesdict[volume['name']]['snapperiod'] = volumesnapperiods
+    # test 2948 step 1 (F-051): no volumes/ record (lost, not yet re-written by VolumeCheck): the dataset's ip:addr/ip:subnet
+    thevol = volumesdict[volume['name']]
+    if len(str(thevol.get('ipaddress', ''))) < 5 and thevol.get('zipaddress'):
+     thevol['ipaddress'] = thevol['zipaddress']
+     thevol['Subnet'] = thevol.get('zsubnet', '24')
  toremove=[]
  for volume in volumesdict:
   if volume not in str(poolsdict):

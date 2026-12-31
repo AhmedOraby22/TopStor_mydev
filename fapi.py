@@ -2808,12 +2808,13 @@ def volumeconfig(data):
                               +' number is GB) or 0/none for no quota; volume not changed'}), 400
   data['quota'] = quotaarg
  data['owner'] = volume['host']
+ # test 2948 (F-051): .get - a volume without its volumes/ record and without an ip:addr has no 'ipaddress' (KeyError -> 500)
  if 'ipaddress' not in data:
-   data['ipaddress'] = volume['ipaddress']
+   data['ipaddress'] = volume.get('ipaddress', '')
  else:
-    datatype = ip_context(volume['prot'])
+    datatype = ip_context(volume.get('prot', ''))
 
-    if data['ipaddress'] != volume['ipaddress']:
+    if data['ipaddress'] != volume.get('ipaddress', ''):
         isvu =  int(is_valid_ip(data['ipaddress']))+int(is_unique_ip(data['ipaddress'],datatype))
         if isvu == 0:
             print('ip is valid')
