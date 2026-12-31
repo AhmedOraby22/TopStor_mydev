@@ -2761,7 +2761,9 @@ def userhomechange(data):
   return answer
  # test 2949 step 1 (F-053): a refusal from volumes/config (error in its answer) is passed back; no success log for it
  if isinstance(body, dict) and (body.get('error') or body.get('response') == 'error'):
-  return answer
+  # F-057: a clean refusal (HTTP 400, no copy of the request with its token)
+  return jsonify({'response': 'error', 'error': str(body.get('error') or 'refused'), 'name': name, 'volume': vname,
+                  'ipaddress': cfg.get('ipaddress', ''), 'message': 'home folder of '+name+' not changed'}), 400
  if size:
   try:
    prop = str(get('usersinfo/'+name)[0])
@@ -2833,12 +2835,17 @@ def volumeconfig(data):
         if isvu == 0:
             print('ip is valid')
         else:
+            # test 2950 step 3 (F-057): the refusal carries an error name (it had none, so users/userhomechange took it
+            # for a success: HTTP 200 'ok' and a false HomQsu01)
             if isvu < 100:
                 logmsg.sendlog('IPaddrfa','error','system',data['user'])
+                data['error'] = 'invalidip'
             elif isvu > 10 and isvu < 120: 
                 logmsg.sendlog('IPadduqfa','error','system',data['user'])
+                data['error'] = 'ipinuse'
             else:
                 logmsg.sendlog('IPnamuqfa','error','system',data['user'])
+                data['error'] = 'nameinuse'
             return data
  if data['owner'] == leader:
   ownerip = leaderip
