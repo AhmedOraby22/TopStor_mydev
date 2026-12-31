@@ -2756,6 +2756,9 @@ def userhomechange(data):
  code = answer[1] if isinstance(answer, tuple) and len(answer) > 1 else 200
  if code != 200:
   return answer
+ # test 2949 step 1 (F-053): a refusal from volumes/config (error in its answer) is passed back; no success log for it
+ if isinstance(body, dict) and (body.get('error') or body.get('response') == 'error'):
+  return answer
  if size:
   try:
    prop = str(get('usersinfo/'+name)[0])
@@ -2768,7 +2771,9 @@ def userhomechange(data):
     put(leaderip, 'sync/priv/'+name+'/request/'+leader, 'priv_'+name+'_'+stampv)
   except Exception as e:
    print('userhomechange: usersinfo size not updated', e)
- return jsonify({'response': 'ok', 'name': name, 'volume': vname, 'quota': cfg.get('quota', ''),
+ # test 2949 step 1 (F-053): the change is logged (HomQsu01) and the answer carries Volsize (none was logged / sent)
+ logmsg.sendlog('HomQsu01', 'info', data.get('user', 'system'), name, cfg.get('quota', '') or '-', cfg.get('ipaddress', '') or '-')
+ return jsonify({'response': 'ok', 'name': name, 'volume': vname, 'quota': cfg.get('quota', ''), 'Volsize': size,
                  'ipaddress': cfg.get('ipaddress', '')})
 
 @app.route('/api/v1/volumes/config', methods=['GET','POST'])
