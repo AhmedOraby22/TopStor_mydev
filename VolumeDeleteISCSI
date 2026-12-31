@@ -64,6 +64,19 @@ then
     targetcli saveconfig
     # QSD5.337 (test 646): share address live via shareaddr.sh, no "nmcli conn up cmynode" (bond0 re-activation drops every address)
     /TopStor/shareaddr.sh del $iscsiip ${iscsisub:-24}
+   else
+    # QC-FIX F-038 (test 2938 QX-229): the target keeps other LUNs: the ACL of an initiator that has no LUN left stayed
+    # (with its CHAP user) and authentication stayed 1, so the no-CHAP initiators of the other LUNs were locked out
+    T=iqn.2016-03.com.$ipdom:data
+    for a in /sys/kernel/config/target/iscsi/$T/tpgt_1/acls/*
+    do
+     [ -d "$a" ] || continue
+     ls -d $a/lun_* >/dev/null 2>&1 && continue
+     echo targetcli /iscsi/$T/tpg1/acls delete `basename $a`
+     targetcli /iscsi/$T/tpg1/acls delete `basename $a`
+    done
+    /pace/iscsichap.sh $T nochap nochap
+    targetcli saveconfig
    fi
   fi
   stamp=`date +%s`
