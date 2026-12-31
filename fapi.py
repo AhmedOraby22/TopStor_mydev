@@ -2736,6 +2736,8 @@ def userhomechange(data):
  homes = [ (vname, vol) for vname, vol in allinfo.get('volumes', {}).items()
            if isinstance(vol, dict) and str(vol.get('prot', '')).upper().startswith('HOME') and str(vname).rsplit('_', 1)[0] == name ]
  if not homes:
+  # test 2950 step 1 (F-055): the refusal is logged (nothing was logged; HomCfa01 did not exist)
+  logmsg.sendlog('HomCfa01', 'error', data.get('user', 'system'), name)
   return jsonify({'response': 'error', 'error': 'nohome', 'message': 'user '+name+' has no home folder'}), 400
  vname, vol = homes[0]
  cfg = {k: v for k, v in data.items() if k in ('token', 'user', 'response')}

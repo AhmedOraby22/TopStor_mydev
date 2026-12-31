@@ -480,3 +480,4 @@ ApiKey1003:1: : from :: API key : deleted
 ApiKeyfa0:2: : from :: API key : refused (unknown, revoked or malformed) from : 
 ApiKeyfa1:1: : from :: Too many refused API keys, the address : is locked out for 5 minutes
 HomQsu01:2: : from :: Home folder of user : changed, quota : address :
+HomCfa01:2: : from :: User : has no home folder, nothing changed
