@@ -507,7 +507,15 @@ docker run -itd --rm --privileged \
 	       docker exec etcdclient /pace/etcdputlocal.py leaderip $myclusterip
 	       docker exec etcdclient /pace/etcdputlocal.py clusternode $myhost
 	       docker exec etcdclient /pace/etcddellocal.py sync/Snapperiod/initial $myhost request/$myhost 2>/dev/null
+	       # QC-FIX F-049: 'pool --prefix' also matched pooldeleting/ (the guards of deleted pools, kept 30 days by
+	       # poolguard): after a start of both nodes the guards were gone and a guarded pool could be imported again.
+	       # They are kept: read before the delete and put back after it.
+	       qcguards=`docker exec etcdclient python3 -c 'import sys; sys.path.insert(0,"/TopStor")
+	       from etcdgetlocalpy import etcdget as g
+	       for x in g("pooldeleting/","--prefix"):
+	        isinstance(x,(tuple,list)) and len(x)==2 and str(x[0]).startswith("pooldeleting/") and print(x[0], x[1])' 2>/dev/null`
 	       docker exec etcdclient /pace/etcddellocal.py pool --prefix 2>/dev/null
+	       echo "$qcguards" | grep "^pooldeleting/" | while read qk qv; do [ -n "$qk" ] && [ -n "$qv" ] && docker exec etcdclient /pace/etcdputlocal.py $qk $qv >/dev/null 2>&1; done
 	       docker exec etcdclient /pace/etcddellocal.py volume --prefix 2>/dev/null
 	       docker exec etcdclient /pace/etcddellocal.py sync/pool Add_ 2>/dev/null
 	       docker exec etcdclient /pace/etcddellocal.py sync/pool Del_ 2>/dev/null
