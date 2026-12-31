@@ -584,6 +584,13 @@ def param_guard(data):
    return 'parameter too long: '+key
  nm = PARAM_NAMEMAX.get(route)
  if nm and len(str(raw.get(nm[0], ''))) > nm[1]:
+  # QC-FIX F-034 (test 708 QX-109 step 2): the refusal of a too long group name left no notification row at all
+  if route == 'groups/UnixAddgroup':
+   try:
+    logmsg.sendlog('Unlin1027gl','error',str(data.get('user','system')),str(raw.get(nm[0], ''))[:nm[1]]+'...')
+   except Exception as e:
+    print('group name refusal not logged:', e)
+   return 'the group name is longer than '+str(nm[1])+' characters'
   return 'parameter too long: '+nm[0]
  for key in PARAM_NAMECHARS.get(route, ()):
   # QX-030 step 3: a name may not start with '-' (read as an option by groupadd) or '.', nor hold '..'; '-q030' was
