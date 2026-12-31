@@ -2753,7 +2753,8 @@ def userhomechange(data):
   cfg['ipaddress'] = str(data['HomeAddress']).strip()
   cfg['Subnet'] = str(data.get('HomeSubnet', '') or vol.get('Subnet') or '24').strip()
  if 'quota' not in cfg and 'ipaddress' not in cfg:
-  return jsonify({'response': 'error', 'message': 'nothing to change: send Volsize and/or HomeAddress'}), 400
+  # test 2950 step 5 (F-058): the refusal has an error name like the others of this route
+  return jsonify({'response': 'error', 'error': 'nothingtochange', 'message': 'nothing to change: send Volsize and/or HomeAddress'}), 400
  answer = inspect.unwrap(volumeconfig)(cfg)
  body = answer[0] if isinstance(answer, tuple) else answer
  code = answer[1] if isinstance(answer, tuple) and len(answer) > 1 else 200
