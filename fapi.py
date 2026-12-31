@@ -2746,7 +2746,8 @@ def userhomechange(data):
  size = str(data.get('Volsize', '') or '').strip()
  if size:
   if not re.match(r'^[0-9]+(\.[0-9]+)?$', size) or float(size) <= 0:
-   return jsonify({'response': 'error', 'error': 'badquota', 'message': 'invalid size '+size+': a number of GB'}), 400
+   # test 2950 step 2 (F-056): this route's refusal name is invalidsize (volumes/config keeps its badquota)
+   return jsonify({'response': 'error', 'error': 'invalidsize', 'message': 'invalid size '+size+': a number of GB'}), 400
   cfg['quota'] = size+'G'
  if str(data.get('HomeAddress', '') or '').strip():
   cfg['ipaddress'] = str(data['HomeAddress']).strip()
