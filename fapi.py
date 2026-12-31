@@ -691,8 +691,20 @@ def param_refusal(msg):
 
 COMMAND_LOG_PATH = '/TopStordata/cmdaudit.log'
 
+# QC-FIX F-041 (test 2939 QX-233 step 4): the recorded command lines held '/TopStor/encthis.sh admin <password>' and
+# info/commandlog served them; the secret arguments of these scripts, and every secret value of the request, are masked
+_CMDSECRET = re.compile(r'((?:^|/|\s)(?:encthis\.sh|decthis\.sh)\s+\S+\s+)\S+|((?:^|/|\s)PartnerAdd\.py(?:\s+\S+){4}\s+)\S+')
+def mask_command(cmd, secrets=()):
+ cmd = str(cmd)
+ for v in secrets:
+  if v and len(v) >= 3:
+   cmd = cmd.replace(v, '****')
+ return _CMDSECRET.sub(lambda m: (m.group(1) or m.group(2))+'****', cmd)
+
 def record_command(data, endpoint, method, commands=None):
  try:
+  secrets = [str(data[k]) for k in data if re.search(r'(pass|chappas|secret)', str(k), re.I) and data[k] not in ('', None, '***', '****')]
+  commands = [mask_command(c, secrets) for c in (commands or [])]
   user = data.get('user')
   if not user:
    return
@@ -737,6 +749,8 @@ def get_command_log(user=None, limit=200):
    continue
   if user and entry.get('user') != user:
    continue
+  entry['commands'] = [mask_command(c) for c in (entry.get('commands') or [])]   # F-041: entries written before the fix
+  entry['params'] = masksecrets(entry.get('params') or {})
   entries.append(entry)
   if len(entries) >= limit:
    break

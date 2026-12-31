@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-import pika, sys, subprocess, threading, traceback
+import pika, sys, subprocess, threading, traceback, ast
 import actionreply
 
 # The command consumer of this node (queue 'recvreply'). Commands run one at a time, in queue order (a user add and a later
@@ -14,9 +14,16 @@ leader, leaderip, myhost, myip, etcdip = '', '', '', '', ''
 
 def record(body):
  global leader, leaderip, myhost, myip, etcdip
- print(" ".join([leader, leaderip, myhost, myip,etcdip, str(body)]))
+ # QC-FIX F-041 (test 2939 QX-233): the whole message body (passwords of user, partner and admin changes) was appended here;
+ # only the request type and the size are kept now
+ try:
+  req = str(ast.literal_eval(body.decode() if isinstance(body, bytes) else str(body)).get('req', '?'))
+ except Exception:
+  req = '?'
+ line = " ".join([leader, leaderip, myhost, myip, etcdip, 'req='+req, str(len(body))+'bytes'])
+ print(line)
  with open("/root/recvreply",'a') as f:
-    f.write(" ".join([leader, leaderip, myhost, myip,etcdip, str(body)]))
+    f.write(line+'\n')
 
 def runjob(body):
  global leader, leaderip, myhost, myip, etcdip

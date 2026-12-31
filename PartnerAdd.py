@@ -94,5 +94,6 @@ if __name__=='__main__':
  with open('/root/PartnerAdd','w') as f:
     #import json
     #json.dump(sys.argv[1:], f)
-    f.write(' '.join(sys.argv))
+    # QC-FIX F-041: argv[5] is the partner pass
+    f.write(' '.join(a if i != 5 else '****' for i, a in enumerate(sys.argv)))
  addpartner(*sys.argv[1:])
