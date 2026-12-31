@@ -38,6 +38,10 @@ def getraidrank(raid, removedisk, adddisk):
   hostrank = 0
  else:
   hostrank = -1
+ # QC-FIX F-046 (test 2943 QX-337 step 1): a read cache, log or spare is on the pool owner by design (cache locality):
+ # its host spread never makes the pool unbalanced; a one-disk cache got -1 and read "not balanced"
+ if str(raid.get('name', '')).split('_')[0].split('-')[0] in ('cache', 'log', 'logs', 'spare', 'spares'):
+  hostrank = 0
  ###### ranking: no. of hosts differrence, and 1 for diff disk size found
  #hostrank = len(raidhosts)-len(raid['disklist'])
  raid['raidrank'] = (hostrank, sizerank)
