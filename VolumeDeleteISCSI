@@ -37,6 +37,8 @@ then
  iscsisub=`echo $iscsisum | awk -F'/' '{print $4}'`
  disk=`ls -l /dev/zvol/$DG/$volname | awk -F'/' '{print $NF}'`
  echo $disk
+ # QC-FIX F-039: VolumeCheck.py must not re-apply this LUN while it is being deleted
+ touch /TopStordata/iscsideleting.$volname
  echo targetcli backstores/block delete ${disk}-${myhost}-$volname
  targetcli backstores/block delete ${disk}-${myhost}-$volname
  # any other backstore on this zvol (e.g. an old export of it as a cluster disk <disk>-<host>) keeps it busy: zfs destroy failed (ISCSI1001)
@@ -93,4 +95,5 @@ then
   docker exec etcdclient /TopStor/logmsg.py ISCSI1002 info  $userreq $volname
  fi
  rm -rf /$DG/iscsi.$volname
+ rm -f /TopStordata/iscsideleting.$volname
 fi
