@@ -80,7 +80,7 @@ echo iam in >> /root/tmp2
   crontab /TopStordata/cronfile
   ETCDCTL_API=3 /pace/etcddel.py $leaderip balance $pool
   ETCDCTL_API=3 /pace/etcdput.py $leaderip sync/balancedtype/Del_balance_${pool}/request balancedtype_$stamp 
-  ETCDCTL_API=3 /pace/etcdput.py s$leaderip ync/balancedtype/Del_balance_${pool}/request/$leader balancedtype_$stamp 
+  ETCDCTL_API=3 /pace/etcdput.py $leaderip sync/balancedtype/Del_balance_${pool}/request/$leader balancedtype_$stamp 
   ETCDCTL_API=3 /pace/etcddel.py $leaderip vol $pool
   ETCDCTL_API=3 /pace/etcdput.py $leaderip sync/volumes/all/request volumes_$stamp 
   ETCDCTL_API=3 /pace/etcdput.py $leaderip sync/volumes/all/request/$leader volumes_$stamp 
