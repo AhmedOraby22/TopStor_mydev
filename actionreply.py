@@ -4,6 +4,16 @@ import binascii
 from base64 import decodebytes as decode
 #from base64 import decodestring as decode
 from ast import literal_eval as mtuple
+
+# QC-FIX F-042 (test 2939 QX-233 step 4): /root/recv and /root/recvpump held whole command lists (a partner pass, user
+# passwords as positional arguments); only the script and the number of arguments are written now
+def cmdsummary(reply):
+ try:
+  if isinstance(reply, (list, tuple)) and reply:
+   return str(reply[0])+' <'+str(len(reply)-1)+' args>'
+  return '<'+type(reply).__name__+' '+str(len(str(reply)))+' chars>'
+ except Exception:
+  return '<?>'
 import subprocess, socket
 from logqueueheap import heapthis, syncnextlead
 from syncq import syncq 
@@ -14,13 +24,13 @@ def do(leader, leaderip, myhost, myip, etcdip, body):
  global archive
  logmsg.initlog(leaderip, myhost)
  z=[]
- print('body',body)
+ print('body', len(body), 'chars')   # F-042: no body
  print('""""""""""""""""""""""""""""""""""')
- print('mtuple',mtuple(body.replace("'",'"')), type(mtuple(body.replace("'",'"'))))
+ print('mtuple', len(body), 'chars')   # F-042: no body
  print('""""""""""""""""""""""""""""""""""')
  r=mtuple(body.replace("'",'"'))
  with open('/root/recv','a') as f:
-  f.write('Recevied a body:'+str(body)+'\n')
+  f.write('Recevied a body: req='+str(r.get('req','?'))+' '+str(len(str(body)))+' chars\n')   # F-042: no body
  print('############################3')
  with open('/root/recv', 'r') as f:
         lines = f.readlines()
@@ -98,25 +108,25 @@ def do(leader, leaderip, myhost, myip, etcdip, body):
 ########## if msg ###############
  elif r["req"]=='msg':  
   with open('/root/recv','a') as f:
-   f.write('received msg from parnter :'+str(r["reply"])+'\n')
+   f.write('received msg from parnter :'+cmdsummary(r["reply"])+'\n')
    f.write('type of message :'+str(type(r["reply"]))+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########### if Pumpthis ###############
  elif r["req"]=='Pumpthis':  
   with open('/root/recvpump','w') as f:
-   f.write('received a pump from parnter :'+str(r["reply"])+'\n')
+   f.write('received a pump from parnter :'+cmdsummary(r["reply"])+'\n')
    f.write('type of message :'+str(type(r["reply"]))+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########### if synq ###############
  elif r["req"]=='synq':  
   with open('/root/recv','a') as f:
-   f.write('received msg from parnter :'+str(r["reply"])+'\n')
+   f.write('received msg from parnter :'+cmdsummary(r["reply"])+'\n')
    f.write('type of message :'+str(type(r["reply"]))+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if taskperf ###############
  elif r["req"]=='taskperf':  
    with open('/root/recvtaskperf','w') as f:
-    f.write('received queue from parnter :'+str(r["reply"])+'\n')
+    f.write('received queue from parnter :'+cmdsummary(r["reply"])+'\n')
     f.write('type of message :'+str(type(r["reply"]))+'\n')
    with open('/TopStordata/taskperf','a') as f:
     f.write(r["reply"][-1][:-1].replace('ndhcp','\ndhcp')+'\n')
@@ -129,45 +139,45 @@ def do(leader, leaderip, myhost, myip, etcdip, body):
 ########## if queue ###############
  elif r["req"]=='queue':  
   with open('/root/recvqueue','w') as f:
-   f.write('received queue from parnter :'+str(r["reply"])+'\n')
+   f.write('received queue from parnter :'+cmdsummary(r["reply"])+'\n')
    f.write('type of message :'+str(type(r["reply"]))+'\n')
   heapthis(leaderip, myhost, r["reply"][1:])
 ########## if evacuate ###############
  elif r["req"]=='Evacuate':  
   with open('/root/recv','a') as f:
-   f.write('received evacuate from parnter :'+str(r["reply"])+'\n')
+   f.write('received evacuate from parnter :'+cmdsummary(r["reply"])+'\n')
    f.write('type of message :'+str(type(r["reply"]))+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if msg2 ###############
  elif r["req"]=='msg2':  
   with open('/root/recv','a') as f:
-   f.write('received msg2 from parnter :'+str(r["reply"])+'\n')
+   f.write('received msg2 from parnter :'+cmdsummary(r["reply"])+'\n')
    f.write('type of message :'+str(type(r["reply"]))+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if UserPass ###############
  elif r["req"]=='UserPassChange':  
   with open('/root/recv','a') as f:
-   f.write('received user password from parnter :'+str(r["reply"])+'\n')
+   f.write('received user password from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if DGsetPool ###############
  elif r["req"]=='DGsetPool':  
   with open('/root/recv','a') as f:
-   f.write('received DGsetPool from parnter :'+str(r["reply"])+'\n')
+   f.write('received DGsetPool from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if SnapshotRolback ###############
  elif r["req"]=='SnapshotRollback':  
   with open('/root/recv','a') as f:
-   f.write('received SnapshotRollback from parnter :'+str(r["reply"])+'\n')
+   f.write('received SnapshotRollback from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if PeriodManage ###############
  elif r["req"]=='PeriodManage':  
   with open('/root/recvperiod','w') as f:
-   f.write('received PeriodManage from parnter :'+str(r["reply"])+'\n')
+   f.write('received PeriodManage from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if SnapshotDelete ###############
  elif r["req"]=='SnapshotDelete':  
   with open('/root/recv','a') as f:
-   f.write('received SnapshotDelete from parnter :'+str(r["reply"])+'\n')
+   f.write('received SnapshotDelete from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if syncq ###############
  elif r["req"]=='syncq':  
@@ -185,49 +195,49 @@ def do(leader, leaderip, myhost, myip, etcdip, body):
 ########## if SnapshotCreate ###############
  elif r["req"]=='SnapshotCreate':  
   with open('/root/recv','a') as f:
-   f.write('received SnapshotCreate from parnter :'+str(r["reply"])+'\n')
+   f.write('received SnapshotCreate from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if VolumeChange ###############
  elif r["req"]=='VolumeChange':  
   with open('/root/recvVolumeChange','w') as f:
-   f.write('received VolumeChange from parnter :'+str(r["reply"])+'\n')
+   f.write('received VolumeChange from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if VolumeCreate ###############
  elif r["req"]=='VolumeCreate':  
   with open('/root/recvVlumeCreate','a') as f:
-   f.write('received VolumeCreate from parnter :'+str(r["reply"])+'\n')
+   f.write('received VolumeCreate from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if VolumeDelete ##############
  elif r["req"]=='VolumeDelete':  
   with open('/root/recv','a') as f:
-   f.write('received VolumeDelete from parnter :'+str(r["reply"])+'\n')
+   f.write('received VolumeDelete from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if Zpool (direct command..etc) ##############
  elif r["req"]=='Zpool':  
   with open('/root/recv','a') as f:
-   f.write('received Zpool from parnter :'+str(r["reply"])+'\n')
+   f.write('received Zpool from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if Zpoolimport (import) ##############
  elif r["req"]=='Zpoolimport':  
   pool=r["reply"][4].split('/')[2]
   logmsg.sendlog('Zpst02','info','system',pool)
   with open('/root/recv','a') as f:
-   f.write('received Zpool from parnter :'+str(r["reply"])+'\n')
+   f.write('received Zpool from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if clear cache ##############
  elif r["req"]=='ClearCache':  
   with open('/root/recv','a') as f:
-   f.write('received ClearCache from parnter :'+str(r["reply"])+'\n')
+   f.write('received ClearCache from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if synchosts ##############
  elif r["req"]=='SyncHosts':  
   with open('/root/recv','a') as f:
-   f.write('received synchosts from parnter :'+str(r["reply"])+'\n')
+   f.write('received synchosts from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if broadcast ##############
  elif r["req"]=='broadcast':  
   with open('/root/recv','a') as f:
-   f.write('received broadcast from parnter :'+str(r["reply"])+'\n')
+   f.write('received broadcast from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if Movecache ##############
  elif r["req"]=='Movecache' and t["host"] != myhost:  
@@ -244,22 +254,22 @@ def do(leader, leaderip, myhost, myip, etcdip, body):
 ########## if HostManualconfig ##############
  elif r["req"]=='LocalManualConfig':  
   with open('/root/recv2','a') as f:
-   f.write('received LocalManualConfig from parnter :'+str(r["reply"])+'\n')
+   f.write('received LocalManualConfig from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if HostgetIPs ##############
  elif r["req"]=='HostgetIPs':  
   with open('/root/recv2','a') as f:
-   f.write('received HostgetIPs from parnter :'+str(r["reply"])+'\n')
+   f.write('received HostgetIPs from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if ReleasePoolLock ##############
  elif r["req"]=='ReleasePoolLock':  
   with open('/root/recv2','a') as f:
-   f.write('received ReleasePoolLock from parnter :'+str(r["reply"])+'\n')
+   f.write('received ReleasePoolLock from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if GroupChange ##############
  elif r["req"]=='RemoveTargets':  
   with open('/root/recvtmp2','w') as f:
-   f.write('received RemoveTarget from parnter :'+str(r["reply"])+'\n')
+   f.write('received RemoveTarget from parnter :'+cmdsummary(r["reply"])+'\n')
   torun=['/pace/removetargetdisks.sh',r["reply"][0]]
   with open('/root/recvtmp2','a') as f:
    f.write('received RemoveTarget from parnter :'+str(torun)+'\n')
@@ -267,52 +277,52 @@ def do(leader, leaderip, myhost, myip, etcdip, body):
 ########## if GroupChange ##############
  elif r["req"]=='GroupChange':  
   with open('/root/recv2','a') as f:
-   f.write('received GroupChange from parnter :'+str(r["reply"])+'\n')
+   f.write('received GroupChange from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if UserChange ##############
  elif r["req"]=='UserChange':  
   with open('/root/recv2','a') as f:
-   f.write('received UserChange from parnter :'+str(r["reply"])+'\n')
+   f.write('received UserChange from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if UserAdd ##############
  elif r["req"]=='UserAdd':  
   with open('/root/recv2','a') as f:
-   f.write('received UserAdd from parnter :'+str(r["reply"])+'\n')
+   f.write('received UserAdd from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if UserDel ##############
  elif r["req"]=='UserDel':  
   with open('/root/recv2','a') as f:
-   f.write('received UserDel from parnter :'+str(r["reply"])+'\n')
+   f.write('received UserDel from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if GroupAdd ##############
  elif r["req"]=='GroupAdd':  
   with open('/root/recv2','a') as f:
-   f.write('received GroupAdd from parnter :'+str(r["reply"])+'\n')
+   f.write('received GroupAdd from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if GroupDel ##############
  elif r["req"]=='GroupDel':  
   with open('/root/recv2','a') as f:
-   f.write('received GroupDel from parnter :'+str(r["reply"])+'\n')
+   f.write('received GroupDel from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
 ########## if NTP  ##############
  elif r["req"]=='HostManualConfigNTP':  
   with open('/root/recv2','a') as f:
-   f.write('received HostManualConfigNTP from parnter :'+str(r["reply"])+'\n')
+   f.write('received HostManualConfigNTP from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
  ########## if TZ  ##############
  elif r["req"]=='HostManualConfigTZ':  
   with open('/root/recv2','a') as f:
-   f.write('received HostManualConfigTZ from parnter :'+str(r["reply"])+'\n')
+   f.write('received HostManualConfigTZ from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
   ########## if GW  ##############
  elif r["req"]=='HostManualConfigGW':  
   with open('/root/recv2','a') as f:
-   f.write('received HostManualConfigGW from parnter :'+str(r["reply"])+'\n')
+   f.write('received HostManualConfigGW from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
  ########## if UpdateHosts  ##############
  elif r["req"]=='UpdateHosts':  
   with open('/root/recv2','a') as f:
-   f.write('received UpdateHosts from parnter :'+str(r["reply"])+'\n')
+   f.write('received UpdateHosts from parnter :'+cmdsummary(r["reply"])+'\n')
   result=subprocess.run(r["reply"],stdout=subprocess.PIPE)
   ########## if Exchange  ##############
  elif r["req"]=='Exchange':  

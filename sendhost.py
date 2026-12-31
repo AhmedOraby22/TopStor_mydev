@@ -16,7 +16,12 @@ def masksecrets(obj):
 
 def sendhost(host, req, que, frmhst, port=5672):
  with open('/root/sendhostparam','a') as f:
-  f.write(host+' '+masksecrets(str(req))+' '+str(que)+' '+str(frmhst)+'\n')
+  # QC-FIX F-042: no body at all (secrets in command lists are positional, masksecrets cannot see them)
+  try:
+   rtype = str(mtuple(str(req)).get('req', '?'))
+  except Exception:
+   rtype = '?'
+  f.write(host+' req='+rtype+' '+str(len(str(req)))+'chars '+str(que)+' '+str(frmhst)+'\n')
 # Check if the file needs to be pruned
  with open('/root/sendhostparam', 'r') as f:
         lines = f.readlines()
