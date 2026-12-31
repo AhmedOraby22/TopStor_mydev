@@ -2313,6 +2313,60 @@ def chap_encrypt(user, secret):
 def chap_refuse(message, err='invalidchap'):
  return jsonify({'response': 'error', 'error': err, 'message': message}), 400
 
+# QC-FIX F-043 (test 2940 QX-237): one address is one TPG with one set of ACLs: every iSCSI volume on it must have the
+# same CHAP user AND secret (F-037 compared the user only: a second secret for the same user rewrote the shared ACL and
+# locked the other LUN's initiator out). The stored secrets are decrypted for the comparison only, never shown.
+CHAP_RESERVED = ('nochap', 'clearchap', '-', 'null', 'none')
+def chap_reserved(user):
+ if user is not None and str(user).strip().lower() in CHAP_RESERVED:
+  return 'invalid parameter: chapuser ('+str(user)+' is a reserved word, it would mean no CHAP); nothing changed'
+ return None
+
+def chap_decrypt(user, token):
+ token = str(token or '')
+ if not token.startswith('chapenc_'):
+  return None
+ try:
+  out = subprocess.run(['/TopStor/decthis.sh', str(user), token[len('chapenc_'):].replace('@@sep', '/')],
+                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout.decode()
+  m = re.search(r'_result(.*)_result', out)
+  return m.group(1) if m else None
+ except Exception:
+  return None
+
+def chap_nouser(u):
+ return '' if str(u) in ('', CHAP_NONE, CHAP_CLEAR, 'None', 'MoatazNegm') else str(u)
+
+def chap_peer_refusal(ipaddress, user, secret, token, skipname=''):
+ """None, or the message why a volume with CHAP user/secret (secret clear, or None: compare token) may not be on ipaddress"""
+ want = chap_nouser(user)
+ mysecret = None
+ for vname, vol in list(allinfo.get('volumes', {}).items()):
+  if vname == skipname or not isinstance(vol, dict) or 'ISCSI' not in str(vol.get('prot', '')):
+   continue
+  if str(vol.get('ipaddress', '')) != str(ipaddress):
+   continue
+  have = chap_nouser(vol.get('chapuser', CHAP_NONE))
+  pre = 'CHAP must be the same for every iSCSI volume on '+str(ipaddress)+': volume '+str(vname)+' '
+  if have != want:
+   return pre+('has no CHAP' if have == '' else 'has chapuser '+have)
+  if want == '':
+   continue
+  if mysecret is None:
+   mysecret = secret if secret is not None else chap_decrypt(want, token)
+  other = chap_decrypt(have, vol.get('chappas', ''))
+  if mysecret is None or other is None or other != mysecret:
+   return pre+'has another secret for chapuser '+have
+ return None
+
+def chap_peer_refuse(data, name, ipaddress, message):
+ logmsg.sendlog('ISCSIfa03','error',data.get('user','system'),str(name),str(ipaddress))
+ return chap_refuse(message, 'chapmismatch')
+
+def chap_reserved_refuse(data, name, message):
+ logmsg.sendlog('ISCSIfa02','error',data.get('user','system'),str(name))
+ return chap_refuse(message, 'invalidchap')
+
 def chap_hide(data):
  for k in CHAP_SECRETS:
   if k in data:
@@ -2333,7 +2387,7 @@ def chap_create(data):
   user = None
  if user is None and secret is None:
   return CHAP_NONE, CHAP_NONE
- msg = chap_check(user, secret)
+ msg = chap_reserved(user) or chap_check(user, secret)
  if msg:
   return None, msg
  if user is None or secret is None or user == CHAP_NONE:
@@ -2347,6 +2401,9 @@ def chap_create(data):
 def chap_config(data, volume):
  curuser, curtoken = str(volume.get('chapuser', CHAP_NONE)), str(volume.get('chappas', CHAP_NONE))
  user, secret = chap_raw(data, 'chapuser'), chap_raw(data, 'chappas')
+ # F-043: chapuser= chappas= sent and both empty switches CHAP off (was a silent no-op); not sent: unchanged
+ if user == '' and secret == '' and chap_nouser(curuser) != '':
+  return CHAP_NONE, CHAP_CLEAR
  if user == '':
   user = None
  if secret == '':
@@ -2355,7 +2412,7 @@ def chap_config(data, volume):
   return curuser, curtoken
  if user == CHAP_NONE and secret is None:
   return CHAP_NONE, CHAP_CLEAR
- msg = chap_check(user, secret)
+ msg = chap_reserved(user) or chap_check(user, secret)
  if msg:
   return None, msg
  if user == CHAP_NONE:
@@ -2415,6 +2472,8 @@ def volumecreate(data):
   chapuser, chaptoken = chap_create(data)
   chap_hide(data)
   if chapuser is None:
+   if str(chaptoken).startswith('invalid parameter: chapuser'):
+    return chap_reserved_refuse(data, data.get('name', ''), chaptoken)
    return chap_refuse(chaptoken)
  else:
   chap_hide(data)
@@ -2449,23 +2508,11 @@ def volumecreate(data):
         err, msg = 'nameinuse', 'the name is already in use by a user or a group: '+str(data['name'])
     return jsonify({'response': 'error', 'error': err, 'message': msg}), 400
  getalltime()
- # QC-FIX F-037 (test 2938 QX-229 step 3): one portal address is one TPG, and CHAP is set on the TPG: a CHAP LUN on an
- # address that serves no-CHAP LUNs switched authentication on and locked their initiators out. Every iSCSI volume on one
- # address must have the same CHAP user (no CHAP and the old built-in pair both mean no CHAP).
+ # QC-FIX F-037 (test 2938 QX-229 step 3) / F-043 (test 2940 QX-237): one CHAP (user and secret) per iSCSI address
  if 'ISCSI' in str(data.get('type', '')):
-  nochap = lambda u: '' if str(u) in ('', CHAP_NONE, CHAP_CLEAR, 'None', 'MoatazNegm') else str(u)
-  want = nochap(chapuser)
-  for vname, vol in list(allinfo.get('volumes', {}).items()):
-   if not isinstance(vol, dict) or 'ISCSI' not in str(vol.get('prot', '')):
-    continue
-   if str(vol.get('ipaddress', '')) != str(data.get('ipaddress', '')):
-    continue
-   have = nochap(vol.get('chapuser', CHAP_NONE))
-   if have != want:
-    what = 'has no CHAP' if have == '' else 'has CHAP user '+have
-    logmsg.sendlog('ISCSIfa03','error',data.get('user','system'),str(data.get('name','')),str(data.get('ipaddress','')))
-    return jsonify({'response': 'error', 'error': 'chapmismatch',
-                    'message': 'CHAP must be the same for every iSCSI volume on '+str(data.get('ipaddress',''))+': volume '+str(vname)+' '+what}), 400
+  why = chap_peer_refusal(data.get('ipaddress', ''), chapuser, chap_raw(data, 'chappas'), chaptoken)
+  if why:
+   return chap_peer_refuse(data, data.get('name', ''), data.get('ipaddress', ''), why)
  if data.get('pool') not in allinfo['pools']:
   # no pool chosen / unknown pool: a clean answer instead of a KeyError (HTTP 500)
   logmsg.sendlog('Volpool1','error',data['user'],str(data.get('name','')))
@@ -2733,10 +2780,19 @@ def volumeconfig(data):
  # iSCSI CHAP (test 653 QX-054 step 5/6): checked first (HTTP 400, nothing changed); the secret is in no answer
  chapuser, chaptoken = None, None
  if 'ISCSI' in str(data.get('type', '')):
+  newsecret = chap_raw(data, 'chappas') or None
   chapuser, chaptoken = chap_config(data, volume)
   chap_hide(data)
   if chapuser is None:
+   if str(chaptoken).startswith('invalid parameter: chapuser'):
+    return chap_reserved_refuse(data, data.get('volume', ''), chaptoken)
    return chap_refuse(chaptoken)
+  # F-043: the address it will be on (new or the same) must keep one CHAP
+  target_ip = data.get('ipaddress') or volume.get('ipaddress', '')
+  why = chap_peer_refusal(target_ip, chapuser, newsecret if chaptoken not in (CHAP_NONE, CHAP_CLEAR) else None,
+                          chaptoken, skipname=data['volume'])
+  if why:
+   return chap_peer_refuse(data, data.get('volume', ''), target_ip, why)
  chap_hide(data)
  # QSD5.336: $4 of VolumeChange<type> is the quota. Not sent: the stored GB number (e.g. 1.0, no unit) as before, which the
  # scripts leave alone. Sent: checked here (HTTP 400 if bad) and passed with its unit or as none, which the scripts apply.
