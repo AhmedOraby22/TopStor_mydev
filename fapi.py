@@ -2557,11 +2557,21 @@ def getlogin(token):
 def logout():
  global leaderip
  data = request.args.to_dict()
- if not data.get('token'):
-  return { 'response': 'baduser' }
- dels('login',data['token'])
- loggedusers.pop(data['token'], None)
- return data
+ # QC-FIX F-035 (QX-218): dels('login', token) deleted every login/<user> record whose key or value CONTAINED the token,
+ # so logout?token=0 ended nearly every session; the token was echoed back and an API key was not refused.
+ token = str(data.get('token', '')).strip()
+ if token in ('', '0'):
+  return {'response': 'error', 'message': 'missing parameter: token'}
+ if token.startswith('qsk.'):
+  return {'response': 'error', 'message': 'not allowed for an API key'}
+ if not re.fullmatch(r'[0-9a-f]{32}', token):
+  return {'response': 'error', 'message': 'invalid parameter: token'}
+ for rec in get('login', '--prefix'):
+  if isinstance(rec, (tuple, list)) and len(rec) > 1 and str(rec[0]).startswith('login/') \
+     and str(rec[1]).split('/')[0] == token:
+   dels(str(rec[0]), token+'/')
+ loggedusers.pop(token, None)
+ return {'response': 'ok'}
 
 @app.route('/api/v1/login/test', methods=['GET','POST'])
 def testlogin():
