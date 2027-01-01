@@ -239,6 +239,15 @@ def is_unique_name(name, vols=True):
         if not taken and vols:
                 # a home (volumes/HOME*/.../<user>_<id>) is the user's own and goes with the user (userdel deletes it later)
                 taken = any(volshortname(key) == name for key in _etcdkeys('volumes/') if not key.startswith('volumes/HOME'))
+        if not taken and vols:
+                # test 2956 step 2 (F-062): a dataset whose volumes/ record is lost (not yet written back) still holds its name:
+                # the volumes of allinfo (the datasets every node reports, putzpool) are read too, homes left out as above
+                try:
+                        getalltime()
+                        taken = any(volshortname(vname) == name for vname, vol in allinfo.get('volumes', {}).items()
+                                    if not str((vol or {}).get('prot', '') if isinstance(vol, dict) else '').upper().startswith('HOME'))
+                except Exception as e:
+                        print('is_unique_name: allinfo volumes not read', e)
         if taken:
                     print("Invalid Name")
                     return 1000 
