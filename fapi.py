@@ -631,6 +631,16 @@ def param_guard(data):
     print('group name refusal not logged:', e)
    return NameRefusal('the group name is longer than '+str(nm[1])+' characters')
   return 'parameter too long: '+nm[0]
+ # test 2958 step 1 (F-064): a new group follows the user name rule (3 to 32 letters, digits or -, starting with a
+ # letter; uservalid.check_username): q353_x, 1q353, ab and q353.x were created ('_' also splits the sync requests)
+ if route == 'groups/UnixAddgroup' and 'name' in raw:
+  gname = str(raw.get('name', '')).replace(' ', '')
+  if not re.match(r'^[A-Za-z][A-Za-z0-9-]{2,}$', gname):
+   try:
+    logmsg.sendlog('Unlin1027gn','error',str(data.get('user','system')),gname[:32])
+   except Exception as e:
+    print('group name refusal not logged:', e)
+   return NameRefusal('the group name must be 3 to 32 letters, digits or - and start with a letter')
  for key in PARAM_NAMECHARS.get(route, ()):
   # QX-030 step 3: a name may not start with '-' (read as an option by groupadd) or '.', nor hold '..'; '-q030' was
   # accepted and failed in the script, 'q030..x' was made on the leader only
