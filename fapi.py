@@ -571,6 +571,10 @@ SHELLSAFE_KEYS = ('name', 'alias', 'volume', 'pool', 'tenant', 'owner', 'active'
                   'snapshot', 'partner', 'receiver', 'chapuser', 'username', 'groupname', 'rootname', 'cache_disks',
                   'cache_disks[]', 'disks[]', 'cache[]', 'disk', 'actualdisk')
 SHELLSAFE_BAD = re.compile(r'[$`;|&<>()\\\'"*?!{}\[\]]')
+class NameRefusal(str):
+ """test 2957 step 2 (F-063): a name refused by param_guard (too long): HTTP 400 with error invalidname, like the name
+ refusal of volumes/create (it was a 200 'error' without an error name)."""
+
 class ShellRefusal(str):
  """A shell_refusal message: answered with HTTP 400, like the route checks it runs before (AddPartner alias/type,
  hosts/config alias); a 200 'error' made the Partners page report 'Partner added successfully' (test 697 re-sweep)."""
@@ -621,10 +625,11 @@ def param_guard(data):
   # QC-FIX F-034 (test 708 QX-109 step 2): the refusal of a too long group name left no notification row at all
   if route == 'groups/UnixAddgroup':
    try:
-    logmsg.sendlog('Unlin1027gl','error',str(data.get('user','system')),str(raw.get(nm[0], ''))[:nm[1]]+'...')
+    # F-063: the code is Unlin1027gn (it was Unlin1027gl)
+    logmsg.sendlog('Unlin1027gn','error',str(data.get('user','system')),str(raw.get(nm[0], ''))[:nm[1]]+'...')
    except Exception as e:
     print('group name refusal not logged:', e)
-   return 'the group name is longer than '+str(nm[1])+' characters'
+   return NameRefusal('the group name is longer than '+str(nm[1])+' characters')
   return 'parameter too long: '+nm[0]
  for key in PARAM_NAMECHARS.get(route, ()):
   # QX-030 step 3: a name may not start with '-' (read as an option by groupadd) or '.', nor hold '..'; '-q030' was
@@ -718,6 +723,8 @@ def debounced(f, data, apikey=False):
     _debounce.pop(key, None)
 
 def param_refusal(msg):
+ if isinstance(msg, NameRefusal):
+  return jsonify({'response': 'error', 'error': 'invalidname', 'message': str(msg)}), 400
  if isinstance(msg, ShellRefusal):
   return jsonify({'response': 'error', 'message': str(msg)}), 400
  return jsonify({'response': 'error', 'message': msg})
