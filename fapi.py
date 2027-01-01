@@ -227,8 +227,8 @@ def is_unique_name(name, vols=True):
         # 1000 when a user, a group or (vols=True) a volume has EXACTLY this name. It was a \b regex over the whole etcd dump:
         # `_` is a word character, so the volume q022c (key .../q022c_268804297) never matched and a user/group q022c was
         # created next to it, while any word of any value (member names, pools, hosts) did match.
-        # volumes/create passes vols=False: a second volume with the same short name is refused by its script (Unlin1021vv),
-        # and a replica (<name>_repli) is not stopped by its own source volume.
+        # volumes/create passes vols=True too (F-061, test 2955), except for a replica name <name>_repli, which its own
+        # source volume must not stop.
         name = str(name)
         taken = False
         for key in _etcdkeys('users'):
@@ -2514,7 +2514,10 @@ def volumecreate(data):
    return jsonify({'response': 'error', 'error': homeerr, 'name': vollogname(rawname), 'message': homemsg}), 400
   nameuq = 0
  else:
-  nameuq = int(is_unique_name(data['name'], vols=False))
+  # test 2955 step 2 (F-061): a second volume with the short name of an existing one is refused here at once (HTTP 400,
+  # IPnamuqfa); it was accepted (200) and only VolumeCreate<type> refused it later (Unlin1021vv).  A replica <name>_repli
+  # is still not stopped by its own source volume.
+  nameuq = int(is_unique_name(data['name'], vols=not str(data['name']).endswith('_repli')))
  isvu =  int(is_valid_ip(data['ipaddress']))+int(is_unique_ip(data['ipaddress'],datatype))+nameuq
  if isvu == 0:
     print('ip is valid')
@@ -2529,7 +2532,7 @@ def volumecreate(data):
         err, msg = 'ipinuse', 'the IP address is already in use: '+str(data['ipaddress'])
     else:
         logmsg.sendlog('IPnamuqfa','error','system',data.get('user','system'))
-        err, msg = 'nameinuse', 'the name is already in use by a user or a group: '+str(data['name'])
+        err, msg = 'nameinuse', 'the name is already in use by a user, a group or a volume: '+str(data['name'])
     return jsonify({'response': 'error', 'error': err, 'message': msg}), 400
  getalltime()
  # QC-FIX F-037 (test 2938 QX-229 step 3) / F-043 (test 2940 QX-237): one CHAP (user and secret) per iSCSI address
