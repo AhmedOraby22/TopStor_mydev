@@ -158,6 +158,27 @@ def resolve_groups(grps, allgroups):
                         names.append(name)
         return (','.join(names) if names else 'NoGroup'), bad
 
+# test 2951 step 3 (F-059): the groups of a share as a client sends them (ids = positions in getgroups(), or names) become
+# group names; volumes/create and volumes/config passed an id such as '1' on as the group (write list = 1, ACL of gid 1).
+# Only an all-digit value is an id (a name, Everyone or a domain group included, passes on unchanged as before); an id
+# that is no group is returned in bad.  Everyone among them means Everyone alone.
+def volume_groups(grps):
+        items = [g.strip() for g in str(grps or '').split(',') if g.strip()]
+        if not any(g.isdigit() for g in items):
+                return only_everyone(grps), []
+        allgroups = getgroups()
+        names, bad = [], []
+        for g in items:
+                if g.isdigit():
+                        if int(g) < len(allgroups):
+                                g = allgroups[int(g)][0]
+                        else:
+                                bad.append(g)
+                                continue
+                if g not in names:
+                        names.append(g)
+        return only_everyone(','.join(names) if names else 'NoGroup'), bad
+
 # Everyone as the group of a share means all users (every user is a member of it): when it is among the groups the
 # others add nothing, so the share gets Everyone alone.
 def only_everyone(groups):
@@ -2541,7 +2562,11 @@ def volumecreate(data):
  ownerip = allinfo['hosts'][allinfo['pools'][data['pool']]['host']]['ipaddress']
  data['owner'] = allinfo['hosts'][allinfo['pools'][data['pool']]['host']]['name']
  if 'groups' in data:
-  data['groups'] = only_everyone(data['groups'])
+  # F-059: ids to names; an unknown group is refused (nothing created)
+  data['groups'], badgroups = volume_groups(data['groups'])
+  if badgroups:
+   logmsg.sendlog('VolCfa01', 'error', data['user'], str(data.get('name', '')), 'invalidgroup')
+   return jsonify({'response': 'error', 'error': 'invalid group: '+','.join(badgroups), 'name': str(data.get('name', ''))}), 400
  chapmask = None
  if 'ISCSI' in data['type']:
   # the requested CHAP (or none): it was replaced here by one built-in pair for every LUN (test 653 QX-054 step 1)
@@ -2871,7 +2896,11 @@ def volumeconfig(data):
   if 'groups' in data and len(data['groups']) < 1: 
    data['groups'] = 'NoGroup'
   if 'groups' in data:
-   data['groups'] = only_everyone(data['groups'])
+   # F-059: ids to names; an unknown group is refused, nothing changed
+   data['groups'], badgroups = volume_groups(data['groups'])
+   if badgroups:
+    logmsg.sendlog('VolCfa01', 'error', data.get('user', 'system'), str(data.get('volume', '')), 'invalidgroup')
+    return jsonify({'response': 'error', 'error': 'invalid group: '+','.join(badgroups), 'volume': str(data.get('volume', ''))}), 400
   # test 2948 (F-052): a volume known only from its dataset (its volumes/ record lost, not yet re-written by VolumeCheck)
   # has no groups: that was a KeyError (HTTP 500); refused cleanly, nothing changed, retry once the record is back
   if 'groups' not in volume and 'groups' not in data:
