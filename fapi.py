@@ -4008,11 +4008,16 @@ def localFileUpdate(data):
     
     uploaded_file = request.files['file']
     if uploaded_file.filename != '':
-        dirPath = '/TopStordata'
+        # test 3012 QX-434 (F-086): the name went straight into os.path.join('/TopStordata', name): '../TopStor/x' and
+        # '/TopStor/x' wrote into the node's code tree. Base name only ('\\' is a separator too), blanks removed as before,
+        # into the uploads folder.
+        dirPath = '/TopStordata/uploads'
         isExist = os.path.exists(dirPath)
         if not isExist:
             os.makedirs(dirPath)
-        filename =  uploaded_file.filename.replace(' ', '')
+        filename = os.path.basename(uploaded_file.filename.replace(chr(92), '/')).replace(' ', '')
+        if filename in ('', '.', '..'):
+            return jsonify({'response': 'error', 'error': 'badname', 'message': 'no file name'}), 400
         filePath = os.path.join(dirPath, filename)
         uploaded_file.save(filePath)
         return {"data": 'success'}
