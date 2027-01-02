@@ -113,6 +113,20 @@ echo /pace/etcdput.py $leaderip volumes/HOMEE/$myhost/$DG/$name $DG/$name/no/yes
  yes | cp /TopStordata/smb.$name /$DG/
  # test 3026 QX-451 (F-098): the rewrite of the share file is recorded (a home that lost its file comes back here)
  echo "share file /$DG/smb.$name written for $ipaddr/$ipsubnet groups $writev status $active" >> /root/volchange
+ # test 3034 QX-464 (F-105): the home left an address it shared: cifsremove.sh only edited the old container's config, the
+ # moved home's dataset stayed mounted in it. Rebuild the old address's share from the homes still on it (leader etcd: the
+ # record of this home is on the new address already) before the new share starts.
+ if [ "$ipaddr" != "$oldipaddr" ] && docker ps --format '{{.Names}}' | grep -qx "HOMEE-$oldipaddr";
+ then
+  others=`/pace/etcdget.py $leaderip volumes/HOMEE --prefix | grep "/$oldipaddr/" | grep -v "/$name/" | grep "/active'" | awk -F"'" '{print $4}' | awk -F/ '{print $1"/"$2}'`
+  if [ -n "$others" ];
+  then
+   first=`echo $others | awk '{print $1}'`
+   /TopStor/cifs.py $leader $leaderip $myhost $myhostip $leaderip `echo $first | cut -d/ -f1` `echo $first | cut -d/ -f2` $oldipaddr $oldipsubnet HOMEE
+   orc=$?
+   for o in $others; do echo "home $o still on $oldipaddr: share restarted (cifs.py rc $orc)" >> /root/volchange; done
+  fi
+ fi
  # test 3027 QX-453 (F-099): a disabled home is not served: the old container and address went with VolumefixChangeCIFS above,
  # no new one is started
  if [ "$active" != 'active' ];
