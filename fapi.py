@@ -2802,6 +2802,8 @@ def userhomechange(data):
  if size:
   if not re.match(r'^[0-9]+(\.[0-9]+)?$', size) or float(size) <= 0:
    # test 2950 step 2 (F-056): this route's refusal name is invalidsize (volumes/config keeps its badquota)
+   # test 2991 QX-406 step 3 (F-077): the refusal is logged (HomQfa01)
+   logmsg.sendlog('HomQfa01', 'error', data.get('user', 'system'), name, size)
    return jsonify({'response': 'error', 'error': 'invalidsize', 'message': 'invalid size '+size+': a number of GB'}), 400
   cfg['quota'] = size+'G'
  if str(data.get('HomeAddress', '') or '').strip():
@@ -2835,7 +2837,11 @@ def userhomechange(data):
   except Exception as e:
    print('userhomechange: usersinfo size not updated', e)
  # test 2949 step 1 (F-053): the change is logged (HomQsu01) and the answer carries Volsize (none was logged / sent)
- logmsg.sendlog('HomQsu01', 'info', data.get('user', 'system'), name, cfg.get('quota', '') or '-', cfg.get('ipaddress', '') or '-')
+ # test 2991 QX-406 (F-077): one readable row per change: the quota (HomQsu01) and the address (HomAsu01)
+ if size:
+  logmsg.sendlog('HomQsu01', 'info', data.get('user', 'system'), name, cfg.get('quota', ''))
+ if addr_sent:
+  logmsg.sendlog('HomAsu01', 'info', data.get('user', 'system'), name, cfg.get('ipaddress', ''))
  # test 2987 QX-402 step 1 (F-074): the answer says what was applied in the names the caller sent (HomeAddress,
  # HomeSubnet, Volsize); ipaddress and quota stay for the callers that read them
  ok = {'response': 'ok', 'name': name, 'volume': vname, 'quota': cfg.get('quota', ''), 'Volsize': size,
