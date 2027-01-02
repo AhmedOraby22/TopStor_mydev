@@ -2841,6 +2841,10 @@ def userhomechange(data):
  if str(data.get('HomeAddress', '') or '').strip():
   cfg['ipaddress'] = str(data['HomeAddress']).strip()
   cfg['Subnet'] = str(data.get('HomeSubnet', '') or vol.get('Subnet') or '24').strip()
+ # test 3023 QX-448 step 2 (F-097): the home's own address and subnet with no size is nothing to change
+ if 'quota' not in cfg and 'ipaddress' in cfg and cfg['ipaddress'] == str(vol.get('ipaddress', '')) and \
+    str(cfg.get('Subnet', '')) == str(vol.get('Subnet', '') or '24'):
+  return jsonify({'response': 'error', 'error': 'nothingtochange', 'message': 'nothing to change: the home already has this address and subnet'}), 400
  if 'quota' not in cfg and 'ipaddress' not in cfg:
   # test 2950 step 5 (F-058): the refusal has an error name like the others of this route
   return jsonify({'response': 'error', 'error': 'nothingtochange', 'message': 'nothing to change: send Volsize and/or HomeAddress'}), 400

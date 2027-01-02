@@ -72,6 +72,14 @@ then
 echo /pace/etcdput.py $leaderip volumes/HOMEE/$myhost/$DG/$name $DG/$name/no/yes/$writev/administrator/yes/$oldipaddr/${oldipsubnet}$extraparms/$active >> /root/volchange
  oldipaddr=`zfs get -H ip:addr $DG/$name | awk '{print $3}'`
  oldipsubnet=`zfs get -H ip:subnet $DG/$name | awk '{print $3}'`
+ # test 3023 QX-448 (F-097): a change that changes nothing (same writev, address and subnet in the share's SUMMARY) does not
+ # remove and restart the running home; a quota sent with it was applied above
+ if [ "$ipaddr" = "$oldipaddr" ] && [ "$ipsubnet" = "$oldipsubnet" ] && grep -q "/$writev/administrator/yes/$ipaddr/$ipsubnet/" /$DG/smb.$name 2>/dev/null;
+ then
+  echo "$name: address, subnet and writer unchanged, the share is left running" >> /root/volchange
+  docker exec etcdclient /TopStor/logmsg.py VolCsu01 info $userreq $name
+  exit 0
+ fi
  /TopStor/VolumefixChangeCIFS $leaderip $pDG $name HOMEE $oldipaddr $userreq
  /TopStor/VolumeDockerChange.py /$DG/$name $ipaddr
  ETCDCTL_API=3 /pace/etcddel.py $leaderip volumes $name
