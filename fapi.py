@@ -3576,6 +3576,11 @@ def TenantAddUser(data):
  global allgroups, leaderip
  if 'baduser' in data['response']:
   return {'response': 'baduser'}
+ # test 3015 QX-437 (F-088): any logged-in user could add a tenant user (also uid 0) and restart the NFS container;
+ # adding users is the Users & Groups privilege (Box_Users)
+ if not has_privilege('Box_Users', data['response']):
+  logmsg.sendlog('Priv1004', 'error', 'system', str(data['response']))
+  return jsonify({'response': data['response'], 'error': 'noprivilege'}), 403
  volinfo = get('vol',data['tenant'])[0]
  data['owner']= 'leader' 
  if 'NFS' in volinfo[0]:
