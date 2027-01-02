@@ -49,9 +49,21 @@ download_cifs() {
     PASSWORD=$5
     MOUNT_POINT="/mnt/cifs_update"
 
-    log "Mounting CIFS share from //$SERVER..."
+    # test 3000 QX-418 (F-078): an SMB path is //server/share (the ':' form is NFS and never mounted); user and password go
+    # through a mode-600 credentials file, not on the mount command line
+    log "Mounting CIFS share //$SERVER/$LOCATION..."
     mkdir -p "$MOUNT_POINT"
-    mount -t cifs "//$SERVER:/$LOCATION" "$MOUNT_POINT" -o username=$USERNAME,password=$PASSWORD || error_exit "Failed to mount CIFS."
+    CRED=$(mktemp /root/.cifscred.XXXXXX); chmod 600 "$CRED"
+    printf 'username=%s\npassword=%s\n' "$USERNAME" "$PASSWORD" > "$CRED"
+    if command -v mount.cifs >/dev/null 2>&1; then
+        mount -t cifs "//$SERVER/$LOCATION" "$MOUNT_POINT" -o credentials="$CRED"
+    else
+        # no cifs-utils: the kernel's own cifs mount does not read a credentials file
+        mount -t cifs "//$SERVER/$LOCATION" "$MOUNT_POINT" -o "username=$USERNAME,password=$PASSWORD"
+    fi
+    MRC=$?
+    rm -f "$CRED"
+    [ $MRC -eq 0 ] || error_exit "Failed to mount CIFS."
 
     log "Searching for update file with version $VERSION..."
     FILE=$(find "$MOUNT_POINT" -type f -name "*${VERSION}*" | head -n 1)
