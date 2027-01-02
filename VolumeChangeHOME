@@ -111,6 +111,8 @@ echo /pace/etcdput.py $leaderip volumes/HOMEE/$myhost/$DG/$name $DG/$name/no/yes
   -e "s/Ripsub/$ipsubnet/g" -e "s/SHORTNAME/$shortname/g" -e "s/NAMECIFS/$name/g" -e "s/POOL/$DG/g" -e "s/Yes/yes/g" \
   -e "s/\@everyone/$writev/g" -e "s/IPADDRESS/$ipaddr/g" -e "s/IPSUBNET/$ipsubnet/g" -e "s/ACTIVE/$active/g" /TopStordata/smb.${name}
  yes | cp /TopStordata/smb.$name /$DG/
+ # test 3026 QX-451 (F-098): the rewrite of the share file is recorded (a home that lost its file comes back here)
+ echo "share file /$DG/smb.$name written for $ipaddr/$ipsubnet groups $writev status $active" >> /root/volchange
  /TopStor/cifs.py $leader $leaderip $myhost $myhostip $etcd $DG $name $ipaddr $ipsubnet HOMEE
  cifsrc=$?
  /pace/putzpool.py
