@@ -3413,6 +3413,12 @@ def userdel(data):
  global allinfo
  if 'baduser' in data['response']:
   return {'response': 'baduser'}
+ # test 3016 QX-439 (F-090): any logged-in user could delete cluster users and NFS tenant users; removing users is the
+ # Users & Groups privilege (Box_Users). A missing tenant= (KeyError, HTTP 500, test 2961) means the cluster.
+ if not has_privilege('Box_Users', data['response']):
+  logmsg.sendlog('Priv1004', 'error', 'system', str(data['response']))
+  return jsonify({'response': data['response'], 'error': 'noprivilege'}), 403
+ data['tenant'] = data.get('tenant') or 'Cluster'
  if data['tenant'] == 'Cluster':
     cmndstring = '/TopStor/UnixDelUser '+leaderip+' '+data.get('name')+' '+data['user']
     postchange(cmndstring)
