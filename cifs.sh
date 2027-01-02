@@ -18,7 +18,7 @@ docker rm -f $resname
 # the profile edited only), never with "conn up".
 /TopStor/shareaddr.sh add $ipaddr $ipsubnet
 # QSD5.352 r2 (test 2970 step 2, F-066): check the address is on cmynode (3 tries), every result in /TopStordata/cmynodeaddr.log
-/TopStor/cmynodeaddr.sh $ipaddr $ipsubnet /TopStor/cifs.sh $$ >/dev/null 2>&1
+/TopStor/cmynodeaddr.sh add $ipaddr $ipsubnet /TopStor/cifs.sh $$ >/dev/null 2>&1
 echo $vtype | grep '_' 
 if [ $? -ne 0 ];
 then
