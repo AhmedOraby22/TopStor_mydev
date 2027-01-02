@@ -923,6 +923,10 @@ def uploadUsers(data):
     global allgroups, leaderip, myhost
     if 'baduser' in data['response']:
       return {'response': 'baduser'}
+    # test 3010 QX-432 (F-084): any logged-in user could bulk-add users; that is the Users & Groups privilege (Box_Users)
+    if not has_privilege('Box_Users', data['response']):
+      logmsg.sendlog('Priv1004', 'error', 'system', str(data['response']))
+      return jsonify({'response': data['response'], 'error': 'noprivilege'}), 403
     uploaded_file = request.files.get('file')
     if uploaded_file is not None and uploaded_file.filename != '':
       # QX-017 step 5: only a real Excel template is taken.  A PNG renamed to .csv or an empty file answered "Adding
