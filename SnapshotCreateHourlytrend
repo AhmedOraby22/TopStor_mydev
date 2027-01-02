@@ -2,7 +2,9 @@
 echo $@ > /root/createhourlyperiods
 export ETCDCTL_API=3
 leaderip=` echo $@ | awk '{print $1}'`; 
-min=`echo $@ | awk '{print $2}'` ;
+# test 3021 QX-445 (F-096): the minute is the 4th argument ("<leaderip> <pool> <vol> 0 24 7 system"); the 2nd (the pool) made
+# every line "<pool> */24 ..." and crontab refused it (bad minute): no volume got its Trend snapshot schedule
+min=`echo $@ | awk '{print $4}'` ;
 every=0; ev=`echo $@ | awk '{print $5}'`; every=$(($every+$ev)); if (($every < 1)); then every=1; fi
 keep=0; k=`echo $@ | awk '{print $6}'`; keep=$(($keep+$k)); if (($keep < 1)); then keep=1 ; fi
 pDG=` echo $@ | awk '{print $2}'`; 
