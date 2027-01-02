@@ -1922,7 +1922,8 @@ def tenantsinfo(data):
  if 'baduser' in data['response']:
       return {'response': 'baduser'}
  alltenants = gettenants()
- alltenants.append({'id':len(allpools), 'text':'Cluster'})
+ # test 3015 QX-437 (F-089): allpools is filled only by volumes/poolsinfo; after a fapi restart this was a NameError (HTTP 500)
+ alltenants.append({'id':len(getpools()), 'text':'Cluster'})
  return jsonify({'results':alltenants})
 
 
