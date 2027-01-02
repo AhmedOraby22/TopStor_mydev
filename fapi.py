@@ -2783,7 +2783,8 @@ def userhomechange(data):
  name = str(data.get('name', ''))
  if not name:
   return jsonify({'response': 'error', 'message': 'missing parameter: name'}), 400
- if not has_privilege('Box_Users', data['response']):
+ # test 2989 QX-404 step 3 (F-075): a home folder is the Home Folders privilege (HOME), not only Users & Groups
+ if not (has_privilege('HOME', data['response']) or has_privilege('Box_Users', data['response'])):
   logmsg.sendlog('Priv1004','error','system',data['response'])
   return jsonify({'response': 'error', 'error': 'noprivilege', 'message': 'no privilege for this action'}), 403
  getalltime()
