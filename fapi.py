@@ -950,10 +950,11 @@ def uploadUsers(data):
       dirPath = '/TopStordata/uploads'
       isExist = os.path.exists(dirPath)
       if not isExist:
-        os.makedirs(dirPath)
+        os.makedirs(dirPath, mode=0o700)   # F-093: not readable by other local accounts
       filename =  os.path.basename(uploaded_file.filename.replace(chr(92), '/')).replace(' ', '') or 'upload.xlsx'
       filePath = os.path.join(dirPath, filename)
       uploaded_file.save(filePath)
+      os.chmod(filePath, 0o600)   # F-093 (test 3019 QX-443): an uploaded template holds passwords
       cmdline = 'python /TopStor/UsersMassAddition.py '+ leaderip +' '+ data['user'] + ' ' + myhost + ' ' + filePath + ' '+ data['token']
       # "adding users started" before the job is queued, so it is always logged ahead of the rows and Unlin1027
       logmsg.sendlog('Unlin1025', 'info', data["user"])
@@ -4059,7 +4060,7 @@ def localFileUpdate(data):
         dirPath = '/TopStordata/uploads'
         isExist = os.path.exists(dirPath)
         if not isExist:
-            os.makedirs(dirPath)
+            os.makedirs(dirPath, mode=0o700)   # F-093
         filename = os.path.basename(uploaded_file.filename.replace(chr(92), '/')).replace(' ', '')
         if filename in ('', '.', '..'):
             # test 3014 QX-436 step 1 (F-087): a name with nothing left is refused and logged
@@ -4067,6 +4068,7 @@ def localFileUpdate(data):
             return jsonify({'response': data['response'], 'error': 'badfilename'}), 400
         filePath = os.path.join(dirPath, filename)
         uploaded_file.save(filePath)
+        os.chmod(filePath, 0o600)   # F-093 (test 3019 QX-443)
         return {"data": 'success'}
     return {"data": uploaded_file.filename}
 
