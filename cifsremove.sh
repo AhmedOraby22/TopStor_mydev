@@ -18,7 +18,9 @@ rm -rf /$pool/smb.$vol
 /TopStor/etcddel.py $leaderip size $vol 
 #/TopStor/deltolocal.py size $vol 
 #/TopStor/deltolocal.py vol $vol 
-/TopStor/crondelete $vol
+# test 3021 QX-445 (F-095): an address change (VolumefixChangeCIFS passes keepcron) is not a delete: the volume's snapshot
+# cron lines stay
+[ "`echo $@ | awk '{print $6}'`" = keepcron ] || /TopStor/crondelete $vol
 echo vol = $vol
 # test 643 step 3: the address container serves every share of the address. It was removed here before the script knew whether
 # other shares remain (all of them went down), the re-run used an empty address and an image that is not installed, and

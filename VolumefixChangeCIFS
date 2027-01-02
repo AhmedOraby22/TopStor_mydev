@@ -14,5 +14,5 @@ privilege=$pro;
 contrun=`./privthis.sh $privilege $userreq`;
 if [[ $contrun == 'true' ]]
 then
- /TopStor/cifsremove.sh $leaderip $pDG $volname $volip cifs 2>/root/errcifsremove
+ /TopStor/cifsremove.sh $leaderip $pDG $volname $volip cifs keepcron 2>/root/errcifsremove   # F-095: keep the cron lines
 fi

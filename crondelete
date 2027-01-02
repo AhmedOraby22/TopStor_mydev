@@ -6,6 +6,9 @@ logging='/usr/local/www/apache24/data/des19/Data/currentinfo2.log'
 myhost=`hostname -s`
 rm txt/cronthis.txt;
 oper1=` echo $@ | awk '{print $1}'`;
+# test 3021 QX-445 step 3 (F-095): the filter used $per1 (a typo for $oper1): "grep -v" with no pattern failed, its empty
+# output was installed and EVERY cron line of the node was gone. Only the lines naming the volume (a fixed string) go.
+[ -z "$oper1" ] && exit 0
 crontab -l > txt/cronthis.txt;
-cat txt/cronthis.txt | grep -v $per1 > /TopStordata/cronthis.txt
+grep -vF -- "$oper1" txt/cronthis.txt > /TopStordata/cronthis.txt
 crontab /TopStordata/cronthis.txt 
