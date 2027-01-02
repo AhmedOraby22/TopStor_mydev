@@ -2810,6 +2810,8 @@ def userhomechange(data):
  if 'quota' not in cfg and 'ipaddress' not in cfg:
   # test 2950 step 5 (F-058): the refusal has an error name like the others of this route
   return jsonify({'response': 'error', 'error': 'nothingtochange', 'message': 'nothing to change: send Volsize and/or HomeAddress'}), 400
+ addr_sent = 'ipaddress' in cfg
+ cfg['_internal'] = '1'   # F-076: volumeconfig names its address refusal (error) only for this internal call
  answer = inspect.unwrap(volumeconfig)(cfg)
  body = answer[0] if isinstance(answer, tuple) else answer
  code = answer[1] if isinstance(answer, tuple) and len(answer) > 1 else 200
@@ -2838,7 +2840,7 @@ def userhomechange(data):
  # HomeSubnet, Volsize); ipaddress and quota stay for the callers that read them
  ok = {'response': 'ok', 'name': name, 'volume': vname, 'quota': cfg.get('quota', ''), 'Volsize': size,
        'ipaddress': cfg.get('ipaddress', '')}
- if cfg.get('ipaddress'):
+ if addr_sent:   # F-074b: only when the caller sent HomeAddress (volumeconfig fills the old address into cfg)
   ok['HomeAddress'] = cfg['ipaddress']
   ok['HomeSubnet'] = cfg.get('Subnet', '')
  return jsonify(ok)
@@ -2901,13 +2903,16 @@ def volumeconfig(data):
             # for a success: HTTP 200 'ok' and a false HomQsu01)
             if isvu < 100:
                 logmsg.sendlog('IPaddrfa','error','system',data['user'])
-                data['error'] = 'invalidip'
+                if data.get('_internal'):   # F-076: only for users/userhomechange; outside answers as before
+                    data['error'] = 'invalidip'
             elif isvu > 10 and isvu < 120: 
                 logmsg.sendlog('IPadduqfa','error','system',data['user'])
-                data['error'] = 'ipinuse'
+                if data.get('_internal'):   # F-076: only for users/userhomechange; outside answers as before
+                    data['error'] = 'ipinuse'
             else:
                 logmsg.sendlog('IPnamuqfa','error','system',data['user'])
-                data['error'] = 'nameinuse'
+                if data.get('_internal'):   # F-076: only for users/userhomechange; outside answers as before
+                    data['error'] = 'nameinuse'
             return data
  if data['owner'] == leader:
   ownerip = leaderip
