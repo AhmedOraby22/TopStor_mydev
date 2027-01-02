@@ -2107,6 +2107,12 @@ def partneradd(data):
 def userchange(data):
  if 'baduser' in data['response']:
   return {'response': 'baduser'}
+ # F-091 (test 3017 QX-441): any logged-in user could change a user's groups or an NFS tenant user; that is the Users &
+ # Groups privilege (Box_Users), as userdel (F-090) and tenant/adduser (F-088). A missing tenant= means the cluster.
+ if not has_privilege('Box_Users', data['response']):
+  logmsg.sendlog('Priv1004', 'error', 'system', str(data['response']))
+  return jsonify({'response': data['response'], 'error': 'noprivilege'}), 403
+ data['tenant'] = data.get('tenant') or 'Cluster'
  grps = data.get('groups')
  groupstr = ''
  if 'Cluster' not in data['tenant']:
