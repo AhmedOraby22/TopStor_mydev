@@ -2902,6 +2902,16 @@ def volumeconfig(data):
   data['error'] = 'novolume'
   return data
  volume = allinfo['volumes'][data['volume']]
+ # test 3033 QX-462 (F-103): a volume is only ever active or disabled; 'disable' and upper case are taken as such, any other
+ # word (inactive, act/ive, empty) is refused and nothing changes
+ if 'statusmount' in data:
+  sm = str(data['statusmount']).strip().lower()
+  sm = {'disable': 'disabled'}.get(sm, sm)
+  if sm not in ('active', 'disabled'):
+   logmsg.sendlog('VolCfa01', 'error', data.get('user', 'system'), str(data.get('volume', '')), 'invalidstatus')
+   return jsonify({'response': 'error', 'error': 'invalidstatus', 'volume': str(data.get('volume', '')),
+                   'statusmount': str(data['statusmount']), 'message': 'statusmount must be active or disabled; volume not changed'}), 400
+  data['statusmount'] = sm
  # iSCSI CHAP (test 653 QX-054 step 5/6): checked first (HTTP 400, nothing changed); the secret is in no answer
  chapuser, chaptoken = None, None
  if 'ISCSI' in str(data.get('type', '')):
