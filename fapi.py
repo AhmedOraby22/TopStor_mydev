@@ -931,7 +931,8 @@ def uploadUsers(data):
     # test 3014 QX-436 step 2 (F-087): a name with nothing left after the base-name reduction ('dir/', '..') is refused
     # before the content check; it used to become 'upload.xlsx'
     if uploaded_file is not None and uploaded_file.filename != '' and \
-       os.path.basename(uploaded_file.filename.replace(chr(92), '/')).replace(' ', '') in ('', '.', '..'):
+       (os.path.basename(uploaded_file.filename.replace(chr(92), '/')).replace(' ', '') in ('', '.', '..') or
+        upload_target_bad(os.path.basename(uploaded_file.filename.replace(chr(92), '/')).replace(' ', ''))):
       logmsg.sendlog('Unlin1026', 'error', data["user"])
       return jsonify({'response': data['response'], 'error': 'badfilename'}), 400
     if uploaded_file is not None and uploaded_file.filename != '':
@@ -3587,6 +3588,12 @@ def AddPartner(data):
  return data
 
 
+# test 3020 QX-444 (F-094): an upload target in /TopStordata/uploads that is a symlink (or any existing non-regular file) is
+# refused: save() opens the path for writing and would follow the link to its target
+def upload_target_bad(name):
+ p = os.path.join('/TopStordata/uploads', name)
+ return os.path.islink(p) or (os.path.lexists(p) and not os.path.isfile(p))
+
 # test 3018 QX-442 (F-092): a tenant is an NFS volume: the volumes/NFS/<host>/<pool>/<tenant> record (key, value) or None.
 # A CIFS volume or an unknown name used to crash the tenant routes (UnboundLocalError / NameError, HTTP 500).
 def nfs_tenant(tenant):
@@ -4062,8 +4069,8 @@ def localFileUpdate(data):
         if not isExist:
             os.makedirs(dirPath, mode=0o700)   # F-093
         filename = os.path.basename(uploaded_file.filename.replace(chr(92), '/')).replace(' ', '')
-        if filename in ('', '.', '..'):
-            # test 3014 QX-436 step 1 (F-087): a name with nothing left is refused and logged
+        if filename in ('', '.', '..') or upload_target_bad(filename):
+            # test 3014 QX-436 step 1 (F-087): a name with nothing left is refused and logged; F-094: also a symlink
             logmsg.sendlog('Unlin1026', 'error', str(data['response']))
             return jsonify({'response': data['response'], 'error': 'badfilename'}), 400
         filePath = os.path.join(dirPath, filename)
