@@ -940,7 +940,8 @@ def uploadUsers(data):
         logmsg.sendlog('Unlin1026', 'error', data["user"])
         why = 'the file is empty' if len(head) == 0 else 'the file is not an Excel user template (.xlsx/.xls)'
         return jsonify({'response': 'error', 'error': 'badfile', 'message': 'Failed uploading file: '+why})
-      dirPath = '/TopStordata'
+      # test 3011 QX-433 (F-085): uploads have their own folder, not the cluster's state folder /TopStordata itself
+      dirPath = '/TopStordata/uploads'
       isExist = os.path.exists(dirPath)
       if not isExist:
         os.makedirs(dirPath)
