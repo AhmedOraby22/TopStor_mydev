@@ -3916,10 +3916,31 @@ def updateSoftware(data):
     if data.get('response') == 'baduser':
         return {'response': 'baduser'}
 
-    source_type = data.get('source-type')
-    source = data.get('source')
-    location = data.get('location')
-    version = data.get('version')
+    # test 2973 QX-375 (F-069): nothing was checked. Any logged-in user started a download; an unknown type, a missing source
+    # ("--source None"), a missing nfs/cifs location, version or user, or a value with a blank shifted the positional options of
+    # downloadSoftwareUpdate.sh ($5/$6 version, $7/$8 location, $9/$10 user). Refused here, before anything is queued.
+    if not has_privilege('Uploadch', data.get('user')):
+        logmsg.sendlog('Priv1004', 'error', 'system', str(data.get('user')))
+        return jsonify({'response': 'error', 'error': 'noprivilege', 'message': 'the Firmware (Uploadch) privilege is needed'}), 403
+    source_type = str(data.get('source-type') or '').strip()
+    source = str(data.get('source') or '').strip()
+    location = str(data.get('location') or '').strip()
+    version = str(data.get('version') or '').strip()
+    username = str(data.get('username') or '').strip()
+    why = ''
+    if source_type not in ('http', 'nfs', 'cifs', 'local'):
+        why = 'source-type must be http, nfs, cifs or local'
+    elif not source or source == 'None':
+        why = source_type+' needs a source'
+    elif source_type == 'nfs' and not (location and version):
+        why = 'nfs needs location and version'
+    elif source_type == 'cifs' and not (location and version and username):
+        why = 'cifs needs location, version and username'
+    elif any(re.search(r'[\s;&|`$<>()\\\'"]', v) for v in (source, location, version, username)):
+        why = 'source, location, version and username may not hold blanks or shell characters'
+    if why:
+        logmsg.sendlog('SoftUpfa1', 'error', str(data.get('user')), why)
+        return jsonify({'response': 'error', 'error': 'invalidsource', 'message': why}), 400
 
     command = ['./downloadSoftwareUpdate.sh', f'--source-type {source_type}', f'--source {source}']
 
@@ -3927,7 +3948,6 @@ def updateSoftware(data):
         command.append(f'--version {version}')
 
     if source_type == 'cifs':
-        username = data.get('username')
         password = data.get('password')
         command.extend([
             f'--location {location}',
