@@ -10,5 +10,6 @@ oper1=` echo $@ | awk '{print $1}'`;
 # output was installed and EVERY cron line of the node was gone. Only the lines naming the volume (a fixed string) go.
 [ -z "$oper1" ] && exit 0
 crontab -l > txt/cronthis.txt;
-grep -vF -- "$oper1" txt/cronthis.txt > /TopStordata/cronthis.txt
+# F-101 (test 3029 QX-456): only the full volume name in the ::<pool>/<volume>:: field (not the pool, not a short name)
+grep -vF -- "/$oper1::" txt/cronthis.txt > /TopStordata/cronthis.txt
 crontab /TopStordata/cronthis.txt 
