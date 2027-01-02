@@ -64,7 +64,7 @@ done
 flag=0
 /TopStor/shareaddr.sh add $ipaddr $ipsubnet
 # QSD5.352 r2 (test 2970 step 2, F-066b): check the address is on cmynode (3 tries), every result in /TopStordata/cmynodeaddr.log
-/TopStor/cmynodeaddr.sh $ipaddr $ipsubnet nfsnew.sh >/dev/null 2>&1
+/TopStor/cmynodeaddr.sh $ipaddr $ipsubnet /TopStor/nfsnew.sh $$ >/dev/null 2>&1
 	writes2=${writes#_vol_}
 	while [[ $writes2 == *_vol_* ]]; do
 		current_volinfo=${writes2%%_vol_*}

@@ -15,7 +15,7 @@ vtype=`echo $@ | awk '{print $5}'`
 # QSD5.337 (test 646): share address live via shareaddr.sh, no "nmcli conn up cmynode" (bond0 re-activation drops every address)
 /TopStor/shareaddr.sh add $ipaddr $ipsubnet
 # QSD5.352 r2 (test 2970 step 2, F-066): check the address is on cmynode (3 tries), every result in /TopStordata/cmynodeaddr.log
-/TopStor/cmynodeaddr.sh $ipaddr $ipsubnet iscsi.sh >/dev/null 2>&1
+/TopStor/cmynodeaddr.sh $ipaddr $ipsubnet /TopStor/iscsi.sh $$ >/dev/null 2>&1
 enpdev='enp0s8'
 portalport=`echo $@ | awk '{print $6}'`
 targetiqn=`echo $@ | awk '{print $7}'`
