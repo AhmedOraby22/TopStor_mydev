@@ -2116,7 +2116,9 @@ def userchange(data):
  grps = data.get('groups')
  groupstr = ''
  if 'Cluster' not in data['tenant']:
-     volinfo = get('vol',data['tenant'])[0]
+     volinfo = nfs_tenant(data['tenant'])   # F-092
+     if volinfo is None:
+      return {'response': data['response'], 'error': 'notnfs'}
      data['owner'] = 'leader'
      if 'NFS' in volinfo[0]:
         data['owner'] = volinfo[0].split('/')[2]
@@ -3438,7 +3440,9 @@ def userdel(data):
       if vol.get('prot') in ('HOME', 'HOMEE') and volname.rsplit('_',1)[0] == data.get('name'):
        postchange('/TopStor/VolumeDeleteHOME '+leaderip+' '+vol['pool']+' '+volname+' HOME '+data['user'], vol['host'])
  else:
-    TenantDelUser(data)
+    r = TenantDelUser(data)
+    if isinstance(r, dict) and r.get('error') == 'notnfs':   # F-092
+     return r
  return data
 
 @app.route('/api/v1/groups/UnixAddgroup', methods=['GET','POST'])
@@ -3582,6 +3586,19 @@ def AddPartner(data):
  return data
 
 
+# test 3018 QX-442 (F-092): a tenant is an NFS volume: the volumes/NFS/<host>/<pool>/<tenant> record (key, value) or None.
+# A CIFS volume or an unknown name used to crash the tenant routes (UnboundLocalError / NameError, HTTP 500).
+def nfs_tenant(tenant):
+ try:
+  for rec in get('vol', str(tenant)):
+   if isinstance(rec, (tuple, list)) and len(rec) > 1:
+    parts = str(rec[0]).split('/')
+    if len(parts) >= 5 and parts[1] == 'NFS' and parts[-1] == str(tenant):
+     return rec
+ except Exception:
+  pass
+ return None
+
 @app.route('/api/v1/tenant/adduser', methods=['GET','POST'])
 @login_required
 @audit_command
@@ -3594,7 +3611,9 @@ def TenantAddUser(data):
  if not has_privilege('Box_Users', data['response']):
   logmsg.sendlog('Priv1004', 'error', 'system', str(data['response']))
   return jsonify({'response': data['response'], 'error': 'noprivilege'}), 403
- volinfo = get('vol',data['tenant'])[0]
+ volinfo = nfs_tenant(data.get('tenant'))
+ if volinfo is None:
+  return {'response': data['response'], 'error': 'notnfs'}
  data['owner']= 'leader' 
  if 'NFS' in volinfo[0]:
     data['owner'] = volinfo[0].split('/')[2]
@@ -3610,7 +3629,9 @@ def TenantDelUser(data):
  global allgroups, leaderip
  if 'baduser' in data['response']:
   return {'response': 'baduser'}
- volinfo = get('vol',data['tenant'])[0]
+ volinfo = nfs_tenant(data.get('tenant'))   # F-092
+ if volinfo is None:
+  return {'response': data['response'], 'error': 'notnfs'}
  data['owner'] = 'leader'
  if 'NFS' in volinfo[0]:
     data['owner'] = volinfo[0].split('/')[2]
