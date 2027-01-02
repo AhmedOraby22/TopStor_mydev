@@ -3994,6 +3994,10 @@ def updateSoftware(data):
 def localFileUpdate(data):
     if 'baduser' in data['response']:
       return {'response': 'baduser'}
+    # test 3006 QX-428 (F-081): any logged-in user could save a file into /TopStordata; uploads are the Firmware privilege
+    if not has_privilege('Uploadch', data['response']):
+        logmsg.sendlog('Priv1004', 'error', 'system', str(data['response']))
+        return jsonify({'response': data['response'], 'error': 'noprivilege'}), 403
     
     uploaded_file = request.files['file']
     if uploaded_file.filename != '':
