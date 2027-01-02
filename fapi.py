@@ -1079,6 +1079,10 @@ def getconns(data):
 def setversion(data):
  if 'baduser' in data['response']:
   return {'response': 'baduser'}
+ # test 3005 QX-427 step 3 (F-080): changing the version is the Firmware privilege (Uploadch), as software/update (F-069)
+ if not has_privilege('Uploadch', data['response']):
+  logmsg.sendlog('Priv1004', 'error', 'system', str(data['response']))
+  return jsonify({'response': data['response'], 'error': 'noprivilege'}), 403
  versions = getversions()
  if data['version'] in versions['versions'] and data['version'] not in versions['current']:
   cmdline = '/TopStor/updateversion '+data['version']
@@ -1101,6 +1105,10 @@ def versions(data):
 def swapply(data):
  if 'baduser' in data['response']:
       return {'response': 'baduser'}
+ # test 3005 QX-427 step 2 (F-080): any logged-in user ran systemcheckout.sh (moved the cluster to another version)
+ if not has_privilege('Uploadch', data['response']):
+  logmsg.sendlog('Priv1004', 'error', 'system', str(data['response']))
+  return jsonify({'response': data['response'], 'error': 'noprivilege'}), 403
  cmdline = '/TopStor/systemcheckout.sh '+data['version'].split(',')[0]+' '+data['response']+' '+'hi1'
  postchange(cmdline)
  versionlst = versions(data)
