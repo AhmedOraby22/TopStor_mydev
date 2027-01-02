@@ -1980,7 +1980,8 @@ def volumesinfo(prot='all'):
  for volume in allinfo['volumes']:
   if prot in allinfo['volumes'][volume]['prot'] or prot2 in allinfo['volumes'][volume]['prot']:
    volgrps = []
-   if prot in ['CIFS','NFS']:
+   # test 3033 QX-462 (F-104b): homes too; a home's own access is its user's name, not a listed group: kept as the name
+   if prot in ['CIFS','NFS','HOME']:
     print('##################')
     print(allinfo['volumes'][volume])
     print('##################')
@@ -1993,6 +1994,9 @@ def volumesinfo(prot='all'):
     for group in allgroups:
      if group[0] in volgrouplist:
       volgrps.append(group[1])
+    if prot == 'HOME':
+     known = [group[0] for group in allgroups]
+     volgrps += [g for g in volgrouplist if g and g not in known and g != 'NoGroup']
    volumes.append(deepcopy(allinfo['volumes'][volume]))
    volumes[-1]['groups'] = deepcopy(volgrps)
    if 'chappas' in volumes[-1]:   # the iSCSI CHAP secret is in no answer (test 653 QX-054)
