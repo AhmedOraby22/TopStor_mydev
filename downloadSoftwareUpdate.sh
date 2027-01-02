@@ -16,7 +16,9 @@ download_http() {
     URL=$1
     DEST=$2
     log "Downloading update from $URL..."
-    wget -O "$DEST/update.tar.gz" "$URL" || curl -o "$DEST/update.tar.gz" "$URL" || error_exit "Failed to download from HTTP."
+    # test 3001 QX-419 (F-079): curl without -f saved an HTTP error page (404) as update.tar.gz and the run ended "completed
+    # successfully"; an HTTP error is a failure, and a failed download leaves no file behind
+    wget -O "$DEST/update.tar.gz" "$URL" || curl -f -o "$DEST/update.tar.gz" "$URL" || { rm -f "$DEST/update.tar.gz"; error_exit "Failed to download from HTTP."; }
 }
 
 download_nfs() {
