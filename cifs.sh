@@ -17,6 +17,8 @@ docker rm -f $resname
 # re-activations on the leader made the follower take over): the address is added live by shareaddr.sh (ip addr add when absent,
 # the profile edited only), never with "conn up".
 /TopStor/shareaddr.sh add $ipaddr $ipsubnet
+# QSD5.352 r2 (test 2970 step 2, F-066): check the address is on cmynode (3 tries), every result in /TopStordata/cmynodeaddr.log
+/TopStor/cmynodeaddr.sh $ipaddr $ipsubnet cifs.sh >/dev/null 2>&1
 echo $vtype | grep '_' 
 if [ $? -ne 0 ];
 then
