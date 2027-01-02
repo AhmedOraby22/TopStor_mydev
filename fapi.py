@@ -2833,8 +2833,14 @@ def userhomechange(data):
    print('userhomechange: usersinfo size not updated', e)
  # test 2949 step 1 (F-053): the change is logged (HomQsu01) and the answer carries Volsize (none was logged / sent)
  logmsg.sendlog('HomQsu01', 'info', data.get('user', 'system'), name, cfg.get('quota', '') or '-', cfg.get('ipaddress', '') or '-')
- return jsonify({'response': 'ok', 'name': name, 'volume': vname, 'quota': cfg.get('quota', ''), 'Volsize': size,
-                 'ipaddress': cfg.get('ipaddress', '')})
+ # test 2987 QX-402 step 1 (F-074): the answer says what was applied in the names the caller sent (HomeAddress,
+ # HomeSubnet, Volsize); ipaddress and quota stay for the callers that read them
+ ok = {'response': 'ok', 'name': name, 'volume': vname, 'quota': cfg.get('quota', ''), 'Volsize': size,
+       'ipaddress': cfg.get('ipaddress', '')}
+ if cfg.get('ipaddress'):
+  ok['HomeAddress'] = cfg['ipaddress']
+  ok['HomeSubnet'] = cfg.get('Subnet', '')
+ return jsonify(ok)
 
 @app.route('/api/v1/volumes/config', methods=['GET','POST'])
 @login_required
