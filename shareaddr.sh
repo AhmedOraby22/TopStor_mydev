@@ -21,7 +21,8 @@ conn=cmynode
 dev=`nmcli -g GENERAL.DEVICES conn show $conn 2>/dev/null | cut -d, -f1`
 [ -z "$dev" ] && dev=bond0
 # nmcli conn mod is a read-modify-write of the profile: parallel edits (several share scripts) must not lose each other's change
-exec 7>/tmp/shareaddr.nmcli.lock
+# QSD5.352 (test 2971 step 2, F-067): the cmynode lock lives with the node data, /TopStordata/cmynode.lock (was /tmp/shareaddr.nmcli.lock)
+exec 7>/TopStordata/cmynode.lock
 flock -w 60 7
 profaddrs=`nmcli -g ipv4.addresses conn show $conn 2>/dev/null | tr ',' '\n' | tr -d ' '`
 profip=`echo "$profaddrs" | awk -F/ -v ip="$ip" '$1==ip'`
