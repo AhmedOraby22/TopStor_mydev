@@ -1111,7 +1111,9 @@ def swapply(data):
   return jsonify({'response': data['response'], 'error': 'noprivilege'}), 403
  cmdline = '/TopStor/systemcheckout.sh '+data['version'].split(',')[0]+' '+data['response']+' '+'hi1'
  postchange(cmdline)
- versionlst = versions(data)
+ # test 3007 QX-429 step 3 (F-082): versions(data) is the decorated route: the same request went through the debounce a
+ # second time and the answer was "duplicate" although the apply ran; the versions are read directly
+ versionlst = getversions()
  versionlst['response'] = data['response']
  return versionlst
 
