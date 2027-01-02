@@ -928,6 +928,12 @@ def uploadUsers(data):
       logmsg.sendlog('Priv1004', 'error', 'system', str(data['response']))
       return jsonify({'response': data['response'], 'error': 'noprivilege'}), 403
     uploaded_file = request.files.get('file')
+    # test 3014 QX-436 step 2 (F-087): a name with nothing left after the base-name reduction ('dir/', '..') is refused
+    # before the content check; it used to become 'upload.xlsx'
+    if uploaded_file is not None and uploaded_file.filename != '' and \
+       os.path.basename(uploaded_file.filename.replace(chr(92), '/')).replace(' ', '') in ('', '.', '..'):
+      logmsg.sendlog('Unlin1026', 'error', data["user"])
+      return jsonify({'response': data['response'], 'error': 'badfilename'}), 400
     if uploaded_file is not None and uploaded_file.filename != '':
       # QX-017 step 5: only a real Excel template is taken.  A PNG renamed to .csv or an empty file answered "Adding
       # users started" and then nothing (the parser raised, the file stayed in /TopStordata).  Now: refused at once with
@@ -4017,7 +4023,9 @@ def localFileUpdate(data):
             os.makedirs(dirPath)
         filename = os.path.basename(uploaded_file.filename.replace(chr(92), '/')).replace(' ', '')
         if filename in ('', '.', '..'):
-            return jsonify({'response': 'error', 'error': 'badname', 'message': 'no file name'}), 400
+            # test 3014 QX-436 step 1 (F-087): a name with nothing left is refused and logged
+            logmsg.sendlog('Unlin1026', 'error', str(data['response']))
+            return jsonify({'response': data['response'], 'error': 'badfilename'}), 400
         filePath = os.path.join(dirPath, filename)
         uploaded_file.save(filePath)
         return {"data": 'success'}
