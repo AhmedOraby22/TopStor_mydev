@@ -119,6 +119,14 @@ echo /pace/etcdput.py $leaderip volumes/HOMEE/$myhost/$DG/$name $DG/$name/no/yes
  then
   /pace/putzpool.py
   echo "$name is $active: not served" >> /root/volchange
+  # test 3032 QX-461 (F-102): when other homes share the address, cifsremove.sh only edits the running container's config
+  # and the disabled home's dataset stays mounted in it: rebuild the container from the active homes, reading the leader's
+  # etcd (the local copy on a follower may still list this home as active)
+  if docker ps --format '{{.Names}}' | grep -qx "HOMEE-$ipaddr";
+  then
+   /TopStor/cifs.py $leader $leaderip $myhost $myhostip $leaderip $DG $name $ipaddr $ipsubnet HOMEE
+   echo "HOMEE-$ipaddr rebuilt without $name (cifs.py rc $?)" >> /root/volchange
+  fi
   docker exec etcdclient /TopStor/logmsg.py VolCsu01 info $userreq $name
   exit 0
  fi
