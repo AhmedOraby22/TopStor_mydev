@@ -16,8 +16,11 @@ echo "$ip" | grep -Eq '^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$' || { ec
 echo "$bits" | grep -Eq '^[0-9]{1,2}$' || bits=24
 dev=`nmcli -g GENERAL.DEVICES conn show cmynode 2>/dev/null | cut -d, -f1`
 [ -z "$dev" ] && dev=bond0
+# test 2985 QX-399 (F-072): the log is kept small: a file above 1 MB is moved to cmynodeaddr.log.1 (one old file kept)
+# before the next line is written
+rotate() { sz=`stat -c %s $log 2>/dev/null || echo 0`; [ "$sz" -gt 1048576 ] && mv -f $log $log.1; }
 # test 2983 QX-397 (F-071): one line per result, "<date> <time> [<caller path>:<pid>] cmynodeaddr: <ip>/<bits> <result>"
-note() { echo "`date '+%m/%d/%Y %T'` [${caller:-unknown}:$callerpid] cmynodeaddr: $ip/$bits $* (dev $dev)" >> $log; echo "$ip/$bits $*"; }
+note() { rotate; echo "`date '+%m/%d/%Y %T'` [${caller:-unknown}:$callerpid] cmynodeaddr: $ip/$bits $* (dev $dev)" >> $log; echo "$ip/$bits $*"; }
 for try in 1 2 3;
 do
  if ip -o -4 addr show dev $dev 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | grep -qxF "$ip";
